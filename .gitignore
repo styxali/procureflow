@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+# Application builds
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+# Test output
+coverage/
+test-results/
+playwright-report/
+.nyc_output/
+# Environment and secrets
+.env
+.env.*
+!.env.example
+# Runtime output
+*.log
+logs/
+tmp/
+.cache/
+# Local infrastructure state
+.localstack/
+.act-artifacts/
+# Editors
+.idea/
+.vscode/
+# Operating systems
+.DS_Store
+Thumbs.db
+EOF

@@ -1,0 +1,19 @@
+{
+    "name": "procureflow",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Production-grade event-driven procurement platform built through TDD and staff-level engineering practices.",
+    "license": "UNLICENSED",
+    "engines": {
+        "node": ">=24.18.0 <25"
+    },
+    "scripts": {
+        "check": "pnpm run check:workspace",
+        "check:workspace": "pnpm --recursive --if-present run check",
+        "test": "pnpm --recursive --if-present run test",
+        "typecheck": "pnpm --recursive --if-present run typecheck",
+        "lint": "pnpm --recursive --if-present run lint",
+        "format:check": "pnpm --recursive --if-present run format:check"
+    },
+    "packageManager": "pnpm@11.15.1+sha512.81350b07e53c9538a02f1f2303b4290fa2d7be04e56e2a970c4cc4b417dc761de196edabd49d55c7dc9580db81007c44143e4e3d7e462b3000d23c255122d065"
+}
