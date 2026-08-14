@@ -1,0 +1,26 @@
+name: Self-Hosted Runner Direct Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test Azure self-hosted runner
+    runs-on: [self-hosted, linux, x64, azure-ci]
+
+    timeout-minutes: 10
+
+    steps:
+      - name: Runner info
+        run: |
+          echo "HOSTNAME=$(hostname)"
+          echo "USER=$(whoami)"
+          uname -a
+
+      - name: Docker test
+        run: |
+          docker version
+          docker run --rm hello-world
+
+      - name: Done
+        run: echo "Azure self-hosted GitHub runner works!"
