@@ -503,9 +503,13 @@ else:
         if forbidden in content:
             errors.append(f".github/workflows/ci.yml contains forbidden permission: {forbidden!r}")
 
-    # Invariant 3: No self-hosted runners
+    # Invariant 3: Pinned hosted runner (ubuntu-24.04; no self-hosted, no mutable ubuntu-latest)
     if "self-hosted" in content:
         errors.append(".github/workflows/ci.yml must not target self-hosted runners")
+    if "ubuntu-latest" in content:
+        errors.append(".github/workflows/ci.yml must not use mutable runner label 'ubuntu-latest'")
+    if "runs-on: ubuntu-24.04" not in content:
+        errors.append(".github/workflows/ci.yml must specify 'runs-on: ubuntu-24.04'")
 
     # Invariant 4: No secret references
     if "secrets." in content:
@@ -536,6 +540,12 @@ else:
         action_ref = action_ref.split("#")[0].strip().strip("'").strip('"')
         if not re.fullmatch(r'[0-9a-f]{40}', action_ref):
             errors.append(f".github/workflows/ci.yml action {action_name!r} is not pinned to an immutable 40-hex commit SHA, found: {action_ref!r}")
+
+    # Invariant 9: Require pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b and forbid pnpm/action-setup
+    if "pnpm/action-setup" in content:
+        errors.append(".github/workflows/ci.yml must not reference legacy pnpm/action-setup; use pnpm/setup")
+    if "pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b" not in content:
+        errors.append(".github/workflows/ci.yml must specify 'pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b'")
 
 # Verify no legacy/unsupported workflows introduce self-hosted or secrets
 workflows_dir = os.path.join(repo_root, ".github/workflows")

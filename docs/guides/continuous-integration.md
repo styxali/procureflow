@@ -55,7 +55,7 @@ ProcureFlow includes a local simulation suite using [`nektos/act`](https://githu
 
 ## 4. Remote Execution Model
 
-The authoritative workflow (`.github/workflows/ci.yml`) runs on GitHub-hosted `ubuntu-latest` runners.
+The authoritative workflow (`.github/workflows/ci.yml`) runs on GitHub-hosted `ubuntu-24.04` runners (pinned to avoid runner image drift).
 
 | Trigger Event | Stage Execution | Rationale |
 |---|---|---|
@@ -72,8 +72,10 @@ The authoritative workflow (`.github/workflows/ci.yml`) runs on GitHub-hosted `u
 ## 5. Security Invariants
 
 1. **Least Privilege:** Top-level permissions are strictly locked to `contents: read`. No write permissions are granted.
-2. **Immutable Action Pins:** Every third-party GitHub Action reference is pinned to a verified 40-character commit hash. Moving tags (`@v4`, `@latest`) are rejected fail-closed by `pnpm repo:check`.
+2. **Immutable Action Pins:** Every third-party GitHub Action reference is pinned to a verified 40-character commit hash (`actions/checkout` v7.0.1, `actions/setup-node` v7.0.0, `pnpm/setup` v2.1.0). Moving tags (`@v4`, `@v7`, `@latest`) are rejected fail-closed by `pnpm repo:check`.
 3. **No Secrets in CI:** No PR job references repository secrets or environment variables.
 4. **Credential Isolation:** Checkout specifies `persist-credentials: false` to ensure installation tokens are not retained on disk.
 5. **No `pull_request_target`:** Standard `pull_request` event ensures untrusted fork code cannot access elevated permissions.
-6. **No Self-Hosted Runners:** All jobs run on ephemeral GitHub-hosted infrastructure. Legacy Azure runner infrastructure remains inactive and powered off.
+6. **No Self-Hosted Runners:** All jobs run on ephemeral GitHub-hosted infrastructure (`ubuntu-24.04`). Legacy Azure runner infrastructure remains inactive and powered off.
+
+*Note on pnpm setup:* We adopt `pnpm/setup` v2.1.0 as the official successor for pnpm v11+ to avoid the bootstrap dependency vulnerability in `pnpm/action-setup` v6.0.9 (GHSA-qrv3-253h-g69c). `install: false` is configured so that `pnpm install --frozen-lockfile` remains the authoritative package installer. `actions/setup-node` v7 remains the Node runtime authority.
