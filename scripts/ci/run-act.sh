@@ -29,8 +29,8 @@ fi
 
 MODE="${1:-list}"
 
-# Determine architecture flag for Apple Silicon (macOS arm64)
-ACT_ARGS=("-W" "${WORKFLOW_FILE}")
+# Determine platform mapping and architecture flag
+ACT_ARGS=("-W" "${WORKFLOW_FILE}" "-P" "ubuntu-24.04=catthehacker/ubuntu:act-24.04")
 if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then
   ACT_ARGS+=("--container-architecture" "linux/amd64")
 fi

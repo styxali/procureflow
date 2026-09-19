@@ -184,15 +184,15 @@ ProcureFlow uses a single authoritative staged GitHub Actions workflow:
 | Trigger Event | Executed Jobs | Runner Compute Allocated | Rationale |
 |---|---|---|---|
 | **Draft Pull Request** | All jobs skipped | **0 runner minutes** | Eliminates wasted compute while work is in progress |
-| **Ready Pull Request** | `quick` only | 1 `ubuntu-latest` runner | Inexpensive static gate for pre-merge code review |
+| **Ready Pull Request** | `quick` only | 1 `ubuntu-24.04` runner | Inexpensive static gate for pre-merge code review |
 | **Push to `main`** | `quick` then `deep` | Sequential runners upon Quick pass | Authoritative post-merge trunk verification |
-| **Manual Dispatch (`mode=quick`)** | `quick` only | 1 `ubuntu-latest` runner | On-demand fast check from the GitHub Actions UI |
+| **Manual Dispatch (`mode=quick`)** | `quick` only | 1 `ubuntu-24.04` runner | On-demand fast check from the GitHub Actions UI |
 | **Manual Dispatch (`mode=full`)** | `quick` then `deep` | Sequential runners upon Quick pass | On-demand deep check from the GitHub Actions UI |
 
 ### CI Security & Cost Invariants
 
-- **Ephemeral Hosted Runners:** All CI jobs execute exclusively on GitHub-hosted `ubuntu-latest` virtual machines. There is zero reliance on self-hosted runners for pull requests.
-- **Immutable Action SHAs:** Third-party GitHub Actions are pinned to full 40-character commit hashes (`actions/checkout@11bd7190...`, `pnpm/action-setup@fe02b34f...`, `actions/setup-node@49933ea5...`). Moving tags (`@v4`, `@latest`) are rejected fail-closed by `scripts/repository/verify.sh`.
+- **Ephemeral Hosted Runners:** All CI jobs execute exclusively on GitHub-hosted `ubuntu-24.04` virtual machines. There is zero reliance on self-hosted runners for pull requests.
+- **Immutable Action SHAs:** Third-party GitHub Actions are pinned to full 40-character commit hashes (`actions/checkout@3d3c42e5...`, `pnpm/setup@703c5262...`, `actions/setup-node@82076278...`). Moving tags (`@v7`, `@latest`) are rejected fail-closed by `scripts/repository/verify.sh`.
 - **Least-Privilege Token:** Top-level workflow permissions are locked to `contents: read`. Elevated scopes (`write-all`, `id-token: write`) are strictly prohibited.
 - **Credential Isolation:** Checkout configures `persist-credentials: false` to ensure installation tokens are not written to `.git/config`.
 - **Frozen Lockfile:** Remote installations use `pnpm install --frozen-lockfile`.

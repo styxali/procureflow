@@ -60,11 +60,11 @@ We adopt a single authoritative staged GitHub Actions workflow (`.github/workflo
 ### B. Security Architecture
 
 1. **Token Boundary:** Default top-level `permissions: contents: read`. No elevated scopes (`write-all`, `id-token: write`, `packages: write`).
-2. **Action Pinning:** All external actions (`actions/checkout`, `pnpm/action-setup`, `actions/setup-node`) are pinned to immutable 40-character commit hashes. Moving tags (`@v4`, `@main`, `@latest`) are forbidden and rejected fail-closed by static repository verification.
+2. **Action Pinning:** All external actions (`actions/checkout`, `pnpm/setup`, `actions/setup-node`) are pinned to immutable 40-character commit hashes. Moving tags (`@v4`, `@main`, `@latest`) are forbidden and rejected fail-closed by static repository verification.
 3. **Zero Secrets in PRs:** No job references repository secrets, environment secrets, or OIDC tokens.
 4. **Credential Isolation:** Checkout specifies `persist-credentials: false` to ensure the installation token is not stored in `.git/config`.
 5. **Event Isolation:** Only standard `pull_request` is used; `pull_request_target` is strictly forbidden.
-6. **Runner Isolation:** All jobs run on ephemeral GitHub-hosted `ubuntu-latest` runners. Self-hosted runners are not used for CI.
+6. **Runner Isolation:** All jobs run on ephemeral GitHub-hosted runners, pinned to `ubuntu-24.04` (initially `ubuntu-latest` during PF-04) for environment reproducibility. Self-hosted runners are not used for CI.
 
 ### C. Cost and Concurrency Control
 
@@ -117,3 +117,15 @@ We adopt a single authoritative staged GitHub Actions workflow (`.github/workflo
 - Updating GitHub Actions dependencies requires updating commit SHAs and comments rather than relying on automated tag updates.
 - Developers must explicitly mark PRs ready for review or manually dispatch full validation when end-to-end remote testing is needed prior to merge.
 - `act` requires local Docker daemon and may behave slightly differently from GitHub-hosted virtual environments.
+
+---
+
+## 6. Maintenance History
+
+### Maintenance Slice: Issue #11 (Action Runtime & Runner Refresh)
+- **Runner Pinned:** Pinned runner image from mutable `ubuntu-latest` to reproducible `ubuntu-24.04` to avoid unexpected host environment shifts.
+- **Node.js 24 Runtimes:** Upgraded third-party action pins to Node.js 24-compatible releases to eliminate Node.js 20 action-runtime deprecation warnings:
+  - `actions/checkout`: `3d3c42e5aac5ba805825da76410c181273ba90b1` (`v7.0.1`)
+  - `actions/setup-node`: `820762786026740c76f36085b0efc47a31fe5020` (`v7.0.0`)
+  - `pnpm/setup`: `703c52620218391530e48b9e8870d5c0082e1b9b` (`v2.1.0`)
+- **pnpm Setup Migration:** Replaced `pnpm/action-setup` with `pnpm/setup` v2.1.0 (the successor action for pnpm v11+) to eliminate upstream supply-chain audit finding GHSA-qrv3-253h-g69c present in `pnpm/action-setup` v6.0.9 bootstrap path. Auto-install is disabled (`install: false`) so the repository's explicit `pnpm install --frozen-lockfile` remains the authoritative installation step. `actions/setup-node` v7 remains the Node runtime authority.
