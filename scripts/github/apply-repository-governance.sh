@@ -84,9 +84,10 @@ echo "       Ruleset JSON syntax is valid."
 # Step 5: Inspect GitHub ruleset availability
 echo ""
 echo "--> 5. Checking ruleset availability on GitHub for ${REPO}..."
-RULESET_STATUS=0
 RULESET_OUTPUT=""
-if ! RULESET_OUTPUT="$(gh ruleset list --repo "${REPO}" 2>&1)"; then
+if RULESET_OUTPUT="$(gh api "repos/${REPO}/rulesets" 2>&1)"; then
+  RULESET_STATUS=0
+else
   RULESET_STATUS=$?
 fi
 
@@ -115,9 +116,10 @@ if [ "${RULESET_STATUS}" -ne 0 ]; then
     exit "${RULESET_STATUS}"
   fi
 else
-  echo "       Rulesets API responded successfully for ${REPO}:"
+  echo "       REST rulesets endpoint responded successfully for ${REPO}."
+  echo "       Response payload:"
   echo "${RULESET_OUTPUT}"
-  echo "       Note: Ruleset API mutation is deferred; main.json is the desired source-controlled policy definition."
+  echo "       Note: Ruleset API mutation is deferred; main.json remains only the desired source-controlled policy definition until explicitly applied."
 fi
 
 echo ""

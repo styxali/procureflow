@@ -9,20 +9,20 @@ ProcureFlow follows a strict anti-fabrication invariant: capabilities are not cl
 ## 1. Repository Visibility and GitHub Ruleset Enforcement
 
 * **Repository Visibility**: The repository is currently **PRIVATE** (`{"visibility":"PRIVATE"}`).
-* **Ruleset API Limitation**: As established in baseline evidence (`docs/evidence/PF-01/before.md`), GitHub returns HTTP 403 when requesting ruleset configuration for this repository under its current account tier ("Upgrade to GitHub Pro or make this repository public to enable this feature").
-* **Policy-Only Classification**: The ruleset definition at `.github/rulesets/main.json` represents the **desired source-controlled policy definition**. It is NOT currently enforced by GitHub.
+* **Ruleset API Limitation**: Direct inspection of the repository ruleset REST endpoint (`gh api repos/styxali/procureflow/rulesets`) returns the known HTTP 403 plan limitation: `"Upgrade to GitHub Pro or make this repository public to enable this feature."`.
+* **Policy-Only Classification**: Because GitHub ruleset enforcement is unavailable for this private repository/account configuration, the ruleset definition at `.github/rulesets/main.json` remains **POLICY-ONLY** (the desired source-controlled policy definition). It is NOT actively enforced by GitHub.
 * **Deferred Enforcement**: Active enforcement via GitHub rulesets remains deferred until the repository either transitions to public visibility or is hosted under an account tier that supports private branch rulesets.
 
 ---
 
 ## 2. GitHub Repository Settings Execution
 
-* **Script Created**: The human-executed script `scripts/github/apply-repository-governance.sh` has been created, statically checked (`bash -n`), and verified to enforce:
-  * Squash merge: enabled
-  * Merge commits: disabled
-  * Rebase merge: disabled
-  * Head branch deletion on merge: enabled
-* **Execution Status**: In accordance with the authority contract, Antigravity does not execute `git` or `gh` commands against GitHub. Remote execution of `apply-repository-governance.sh` and capture of updated settings in `docs/evidence/PF-01/github-settings.md` is pending human maintainer execution.
+* **Applied Settings**: The supported repository settings were applied successfully by the human maintainer (@styxali) via `scripts/github/apply-repository-governance.sh`:
+  * Squash merge: **enabled** (`"squashMergeAllowed": true`)
+  * Merge commits: **disabled** (`"mergeCommitAllowed": false`)
+  * Rebase merge: **disabled** (`"rebaseMergeAllowed": false`)
+  * Head branch deletion on merge: **enabled** (`"deleteBranchOnMerge": true`)
+* **Execution Evidence**: Real human-executed evidence verifying these settings is recorded in `docs/evidence/PF-01/github-settings.md`.
 
 ---
 
