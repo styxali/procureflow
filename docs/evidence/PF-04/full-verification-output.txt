@@ -1,0 +1,177 @@
+$ pnpm install --frozen-lockfile
+Scope: all 3 workspace projects
+Already up to date
+Done in 510ms using pnpm v11.15.1
+
+$ pnpm ci:full
+$ pnpm run ci:quick && pnpm run ci:deep
+$ pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck
+$ bash scripts/repository/verify.sh
+=================================================================
+ProcureFlow Repository Governance & Baseline Verification
+Target Root: /Users/dev/Desktop/Ali/Projects/procureflow
+=================================================================
+
+--> 1. Checking required governance, tooling, and application files...
+[PASS] Required file exists: CONTRIBUTING.md
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/adr/0002-use-jest-with-swc.md
+[PASS] Required file exists: docs/adr/0003-use-nestjs-with-express.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: docs/workflows/PF-02-typescript-quality-baseline.md
+[PASS] Required file exists: docs/workflows/PF-03-first-nestjs-api.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+[PASS] Required file exists: scripts/api/smoke-compiled.mjs
+[PASS] Required file exists: tsconfig.base.json
+[PASS] Required file exists: tsconfig.json
+[PASS] Required file exists: tsconfig.build.json
+[PASS] Required file exists: jest.base.cjs
+[PASS] Required file exists: jest.config.cjs
+[PASS] Required file exists: eslint.config.mjs
+[PASS] Required file exists: .prettierrc.json
+[PASS] Required file exists: .prettierignore
+[PASS] Required file exists: packages/config/package.json
+[PASS] Required file exists: packages/config/README.md
+[PASS] Required file exists: packages/config/tsconfig.json
+[PASS] Required file exists: packages/config/tsconfig.build.json
+[PASS] Required file exists: packages/config/jest.config.cjs
+[PASS] Required file exists: packages/config/src/index.ts
+[PASS] Required file exists: packages/config/src/environment.ts
+[PASS] Required file exists: packages/config/src/environment.spec.ts
+[PASS] Required file exists: apps/api/package.json
+[PASS] Required file exists: apps/api/README.md
+[PASS] Required file exists: apps/api/tsconfig.json
+[PASS] Required file exists: apps/api/tsconfig.build.json
+[PASS] Required file exists: apps/api/jest.config.cjs
+[PASS] Required file exists: apps/api/src/main.ts
+[PASS] Required file exists: apps/api/src/app.module.ts
+[PASS] Required file exists: apps/api/src/health/health.module.ts
+[PASS] Required file exists: apps/api/src/health/health.controller.ts
+[PASS] Required file exists: apps/api/test/health-live.e2e-spec.ts
+[PASS] Required file exists: .github/workflows/ci.yml
+[PASS] Required file exists: docs/adr/0004-use-staged-github-actions-ci.md
+[PASS] Required file exists: docs/guides/continuous-integration.md
+[PASS] Required file exists: docs/workflows/PF-04-staged-github-actions-ci.md
+[PASS] Required file exists: scripts/ci/run-act.sh
+[PASS] Required file exists: scripts/ci/fixtures/event-pr-draft.json
+[PASS] Required file exists: scripts/ci/fixtures/event-pr-ready.json
+[PASS] Required file exists: scripts/ci/fixtures/event-dispatch-quick.json
+[PASS] Required file exists: scripts/ci/fixtures/event-dispatch-full.json
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+[PASS] Script is executable (+x): scripts/api/smoke-compiled.mjs
+[PASS] Script is executable (+x): scripts/ci/run-act.sh
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+[PASS] Shell syntax clean: scripts/ci/run-act.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+[PASS] JSON syntax valid: tsconfig.base.json
+[PASS] JSON syntax valid: tsconfig.json
+[PASS] JSON syntax valid: tsconfig.build.json
+[PASS] JSON syntax valid: .prettierrc.json
+[PASS] JSON syntax valid: packages/config/package.json
+[PASS] JSON syntax valid: packages/config/tsconfig.json
+[PASS] JSON syntax valid: packages/config/tsconfig.build.json
+[PASS] JSON syntax valid: apps/api/package.json
+[PASS] JSON syntax valid: apps/api/tsconfig.json
+[PASS] JSON syntax valid: apps/api/tsconfig.build.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-pr-draft.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-pr-ready.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-dispatch-quick.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-dispatch-full.json
+
+--> 5. Checking package, workspace, and tooling invariants...
+[PASS] Package, workspace, and tooling invariants satisfied.
+
+--> 6. Checking governance and architecture text contracts...
+[PASS] Governance and architecture text contracts satisfied.
+
+--> 7. Verifying CI workflow and supply-chain invariants...
+[PASS] CI workflow and supply-chain invariants satisfied.
+
+--> 8. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+
+=================================================================
+[PASS] All repository governance, tooling, and application verification checks passed.
+=================================================================
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ tsc --build --noEmit
+$ pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api
+$ jest --coverage
+PASS @procureflow/api apps/api/test/health-live.e2e-spec.ts
+PASS @procureflow/config packages/config/src/environment.spec.ts
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |     100 |      100 |     100 |     100 |
+ apps/api/src      |     100 |      100 |     100 |     100 |
+  app.module.ts    |     100 |      100 |     100 |     100 |
+ ...api/src/health |     100 |      100 |     100 |     100 |
+  ...controller.ts |     100 |      100 |     100 |     100 |
+  health.module.ts |     100 |      100 |     100 |     100 |
+ ...ges/config/src |     100 |      100 |     100 |     100 |
+  environment.ts   |     100 |      100 |     100 |     100 |
+  index.ts         |     100 |      100 |     100 |     100 |
+-------------------|---------|----------|---------|---------|-------------------
+
+Test Suites: 2 passed, 2 total
+Tests:       9 passed, 9 total
+Snapshots:   0 total
+Time:        1.309 s
+Ran all test suites in 2 projects.
+$ tsc --build tsconfig.build.json
+$ node scripts/api/smoke-compiled.mjs
+=================================================================
+ProcureFlow Compiled Process Smoke Test
+Binary: /Users/dev/.nvm/versions/node/v24.18.0/bin/node
+Target: /Users/dev/Desktop/Ali/Projects/procureflow/apps/api/dist/main.js
+=================================================================
+[smoke] Selected ephemeral port: 52408
+[smoke] Spawning compiled application process...
+[smoke] Waiting for server startup (timeout: 10000ms)...
+[smoke] Received HTTP response with status: 200
+[smoke] Response body verified: {"status":"ok","service":"procureflow-api"}
+[smoke] Sending SIGTERM to child process...
+[smoke] Child process exited cleanly (exitCode=null, signal=SIGTERM)
+[smoke] Confirmed port 52408 is free. No dangling listener.
+-----------------------------------------------------------------
+[PASS] Compiled process smoke test completed successfully.
+=================================================================
+
+=================================================================
+ProcureFlow Bootstrap Failure Negative Drill
+=================================================================
+[drill] Testing bootstrap failure with PORT="invalid_port_number"...
+[drill] Child exited with code: 1
+[drill] Confirmed non-zero exit (1) and visible error message without secret leakage.
+-----------------------------------------------------------------
+[PASS] Bootstrap failure drill passed.
+=================================================================
+
+$ pnpm repo:check
+$ bash scripts/repository/verify.sh
+=================================================================
+[PASS] All repository governance, tooling, and application verification checks passed.
+=================================================================
+
+$ pnpm check
+$ pnpm run ci:full
+[PASS] All checks passed.
+Exit code: 0
