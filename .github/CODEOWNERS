@@ -1,0 +1,39 @@
+# ==============================================================================
+# ProcureFlow Code Ownership and Review Routing
+# ==============================================================================
+#
+# NOTE: This file defines code ownership and review routing only.
+# In the current solo-maintainer phase, zero required approvals is maintained as
+# repository and ruleset policy. CODEOWNERS does not enforce independent approvals.
+#
+# ==============================================================================
+
+# Default repository owner
+* @styxali
+
+# Repository governance and configuration
+/.github/ @styxali
+/CONTRIBUTING.md @styxali
+
+# Engineering documentation, architecture, workflows, and evidence
+/docs/adr/ @styxali
+/docs/guides/ @styxali
+/docs/workflows/ @styxali
+/docs/evidence/ @styxali
+/docs/runbooks/ @styxali
+/docs/incidents/ @styxali
+
+# Applications
+/apps/ @styxali
+
+# Shared packages
+/packages/ @styxali
+
+# Infrastructure, scripts, and local automation
+/infra/ @styxali
+/scripts/ @styxali
+
+# Root package manifests and workspace configuration
+/package.json @styxali
+/pnpm-lock.yaml @styxali
+/pnpm-workspace.yaml @styxali

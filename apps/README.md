@@ -3,7 +3,7 @@ This directory contains independently runnable applications.
 Planned applications:
 - `api`: synchronous HTTP entry point;
 - `events`: RabbitMQ domain-event processing;
-- `worker`: BullMQ operational job processing;
+- `worker`: operational and asynchronous background jobs;
 - `web`: Next.js user interface.
 An application must own:
 - a package manifest;

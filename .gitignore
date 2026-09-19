@@ -23,11 +23,9 @@ tmp/
 .cache/
 # Local infrastructure state
 .localstack/
-.act-artifacts/
 # Editors
 .idea/
 .vscode/
 # Operating systems
 .DS_Store
 Thumbs.db
-EOF
