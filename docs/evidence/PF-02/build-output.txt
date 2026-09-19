@@ -1,0 +1,33 @@
+$ pnpm build
+$ tsc --build tsconfig.build.json
+
+--> Inspecting packages/config/dist contents:
+total 432
+drwxr-xr-x@ 12 dev  staff    384 Sep 19 17:48 .
+drwxr-xr-x@  9 dev  staff    288 Sep 19 17:48 ..
+-rw-r--r--@  1 dev  staff  91536 Sep 19 17:48 .tsbuildinfo
+-rw-r--r--@  1 dev  staff  91418 Sep 19 17:48 .tsbuildinfo.build
+-rw-r--r--@  1 dev  staff    315 Sep 19 17:48 environment.d.ts
+-rw-r--r--@  1 dev  staff    314 Sep 19 17:48 environment.d.ts.map
+-rw-r--r--@  1 dev  staff    920 Sep 19 17:48 environment.js
+-rw-r--r--@  1 dev  staff    661 Sep 19 17:48 environment.js.map
+-rw-r--r--@  1 dev  staff    136 Sep 19 17:48 index.d.ts
+-rw-r--r--@  1 dev  staff    159 Sep 19 17:48 index.d.ts.map
+-rw-r--r--@  1 dev  staff    590 Sep 19 17:48 index.js
+-rw-r--r--@  1 dev  staff    163 Sep 19 17:48 index.js.map
+
+--> Verifying emitted declarations:
+export { readRequiredEnvironmentVariable, MissingEnvironmentVariableError } from "./environment.js";
+//# sourceMappingURL=index.d.ts.map
+export declare class MissingEnvironmentVariableError extends Error {
+    readonly variableName: string;
+    constructor(variableName: string);
+}
+export declare function readRequiredEnvironmentVariable(name: string, environment?: Record<string, string | undefined>): string;
+//# sourceMappingURL=environment.d.ts.map
+--> Testing runtime export execution via node:
+Exported keys: [
+  'readRequiredEnvironmentVariable',
+  'MissingEnvironmentVariableError'
+]
+Resolved value: verified

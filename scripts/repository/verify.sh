@@ -2,11 +2,12 @@
 # ==============================================================================
 # verify.sh
 #
-# Offline repository governance verifier for ProcureFlow PF-01.
+# Offline repository governance and quality baseline verifier for ProcureFlow.
+# Covers PF-01 (Repository Governance) and PF-02 (TypeScript/Jest Baseline).
 #
 # Invariants:
 # - 100% Git-free (never executes git, gh, hub, or delegates Git authority).
-# - Fail-closed on missing governance files, corrupted contracts, or violations.
+# - Fail-closed on missing governance/tooling files, corrupted contracts, or violations.
 # - Fast, lightweight, and offline.
 # ==============================================================================
 
@@ -16,7 +17,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 echo "================================================================="
-echo "ProcureFlow Repository Governance Verification (PF-01)"
+echo "ProcureFlow Repository Governance & Baseline Verification"
 echo "Target Root: ${REPO_ROOT}"
 echo "================================================================="
 
@@ -32,21 +33,39 @@ pass() {
 }
 
 # ------------------------------------------------------------------------------
-# 1. Required Governance Files
+# 1. Required Governance and Tooling Files
 # ------------------------------------------------------------------------------
 echo ""
-echo "--> 1. Checking required PF-01 governance files..."
+echo "--> 1. Checking required governance and tooling files..."
 REQUIRED_FILES=(
   "CONTRIBUTING.md"
   ".github/CODEOWNERS"
   ".github/pull_request_template.md"
   ".github/rulesets/main.json"
   "docs/adr/0001-adopt-trunk-based-development.md"
+  "docs/adr/0002-use-jest-with-swc.md"
   "docs/guides/github-workflow.md"
   "docs/workflows/00-procureflow-engineering-game.md"
   "docs/workflows/PF-01-repository-governance.md"
+  "docs/workflows/PF-02-typescript-quality-baseline.md"
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
+  "tsconfig.base.json"
+  "tsconfig.json"
+  "tsconfig.build.json"
+  "jest.base.cjs"
+  "jest.config.cjs"
+  "eslint.config.mjs"
+  ".prettierrc.json"
+  ".prettierignore"
+  "packages/config/package.json"
+  "packages/config/README.md"
+  "packages/config/tsconfig.json"
+  "packages/config/tsconfig.build.json"
+  "packages/config/jest.config.cjs"
+  "packages/config/src/index.ts"
+  "packages/config/src/environment.ts"
+  "packages/config/src/environment.spec.ts"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -98,6 +117,13 @@ echo "--> 4. Parsing and validating JSON files..."
 JSON_FILES=(
   "package.json"
   ".github/rulesets/main.json"
+  "tsconfig.base.json"
+  "tsconfig.json"
+  "tsconfig.build.json"
+  ".prettierrc.json"
+  "packages/config/package.json"
+  "packages/config/tsconfig.json"
+  "packages/config/tsconfig.build.json"
 )
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -115,12 +141,12 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Package and Workspace Invariants
+# 5. Package, Workspace, and Tooling Invariants
 # ------------------------------------------------------------------------------
 echo ""
-echo "--> 5. Checking package and workspace invariants..."
+echo "--> 5. Checking package, workspace, and tooling invariants..."
 python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
-import sys, json, os
+import sys, json, os, glob
 
 repo_root = sys.argv[1]
 pkg_path = os.path.join(repo_root, "package.json")
@@ -128,13 +154,13 @@ workspace_path = os.path.join(repo_root, "pnpm-workspace.yaml")
 
 errors = []
 
-# Verify package.json
+# Verify root package.json
 try:
     with open(pkg_path, "r", encoding="utf-8") as f:
         pkg = json.load(f)
 
     if pkg.get("private") is not True:
-        errors.append("package.json must specify \"private\": true")
+        errors.append("Root package.json must specify \"private\": true")
 
     pkg_mgr = pkg.get("packageManager", "")
     if not pkg_mgr.startswith("pnpm@"):
@@ -144,8 +170,41 @@ try:
     if "24.18.0" not in node_engine and not (">=24" in node_engine or ">= 24" in node_engine):
         errors.append(f'Node engine does not cover pinned runtime 24.18.0: {node_engine!r}')
 
+    # Check non-recursive scripts contract
+    scripts = pkg.get("scripts", {})
+    required_scripts = [
+        "clean", "format", "format:check", "lint", "typecheck",
+        "test", "test:coverage", "build", "repo:check", "check"
+    ]
+    for req_s in required_scripts:
+        if req_s not in scripts:
+            errors.append(f'Root package.json missing required script: {req_s!r}')
+        else:
+            s_cmd = scripts[req_s]
+            if "--recursive" in s_cmd or " -r " in s_cmd:
+                errors.append(f'Root script {req_s!r} must be non-recursive, found recursive flag: {s_cmd!r}')
+
+    # Check exact pinning of devDependencies
+    dev_deps = pkg.get("devDependencies", {})
+    required_tooling = [
+        "typescript", "@types/node", "jest", "@types/jest",
+        "@swc/core", "@swc/jest", "eslint", "@eslint/js",
+        "typescript-eslint", "eslint-plugin-jest", "eslint-config-prettier",
+        "prettier", "globals"
+    ]
+    for tool in required_tooling:
+        if tool not in dev_deps:
+            errors.append(f'Root devDependencies missing required tool: {tool!r}')
+        else:
+            ver = dev_deps[tool]
+            # Must not contain floating version selectors
+            if any(ver.startswith(prefix) for prefix in ["^", "~", ">", "<", "=", "*", "v"]):
+                errors.append(f'Root devDependency {tool!r} must be exact pinned without range prefix, found: {ver!r}')
+            if any(flt in ver for flt in ["latest", "next", "beta", "alpha", "rc", "x", "*"]):
+                errors.append(f'Root devDependency {tool!r} contains floating or prerelease tag: {ver!r}')
+
 except Exception as e:
-    errors.append(f"Failed to inspect package.json: {e}")
+    errors.append(f"Failed to inspect root package.json: {e}")
 
 # Verify pnpm-workspace.yaml
 try:
@@ -159,19 +218,67 @@ try:
 except Exception as e:
     errors.append(f"Failed to inspect pnpm-workspace.yaml: {e}")
 
+# Verify workspace packages (@procureflow/*)
+workspace_pkg_paths = glob.glob(os.path.join(repo_root, "packages/*/package.json")) + glob.glob(os.path.join(repo_root, "apps/*/package.json"))
+
+for w_pkg_path in workspace_pkg_paths:
+    rel_path = os.path.relpath(w_pkg_path, repo_root)
+    try:
+        with open(w_pkg_path, "r", encoding="utf-8") as f:
+            w_pkg = json.load(f)
+
+        pkg_name = w_pkg.get("name", "")
+        if not pkg_name.startswith("@procureflow/"):
+            errors.append(f'Workspace package {rel_path} name must start with \"@procureflow/\", found: {pkg_name!r}')
+
+        if w_pkg.get("private") is not True:
+            errors.append(f'Workspace package {rel_path} must specify \"private\": true')
+
+        # Check internal dependency protocol
+        for dep_type in ["dependencies", "devDependencies"]:
+            for dep_name, dep_ver in w_pkg.get(dep_type, {}).items():
+                if dep_name.startswith("@procureflow/"):
+                    if not dep_ver.startswith("workspace:"):
+                        errors.append(f'Workspace package {rel_path} internal dependency {dep_name!r} must use workspace protocol (e.g. "workspace:*"), found: {dep_ver!r}')
+
+        # Node engine policy check
+        w_node = w_pkg.get("engines", {}).get("node", "")
+        if w_node and ("24.18.0" not in w_node and not (">=24" in w_node or ">= 24" in w_node)):
+            errors.append(f'Workspace package {rel_path} engines.node does not cover pinned runtime 24.18.0: {w_node!r}')
+
+    except Exception as e:
+        errors.append(f"Failed to inspect workspace package {rel_path}: {e}")
+
+# Verify @procureflow/config specific package contract
+config_pkg_path = os.path.join(repo_root, "packages/config/package.json")
+if os.path.exists(config_pkg_path):
+    try:
+        with open(config_pkg_path, "r", encoding="utf-8") as f:
+            c_pkg = json.load(f)
+        if c_pkg.get("name") != "@procureflow/config":
+            errors.append(f'packages/config/package.json name must be \"@procureflow/config\", found: {c_pkg.get("name")!r}')
+        if "exports" not in c_pkg or "." not in c_pkg["exports"]:
+            errors.append("packages/config/package.json must declare \".\" export entrypoint")
+        if not c_pkg.get("types"):
+            errors.append("packages/config/package.json must declare \"types\" field")
+    except Exception as e:
+        errors.append(f"Failed to inspect packages/config/package.json: {e}")
+else:
+    errors.append("packages/config/package.json is missing")
+
 if errors:
     for err in errors:
         print(f"[FAIL] {err}", file=sys.stderr)
     sys.exit(1)
 else:
-    print("[PASS] package.json and pnpm-workspace.yaml invariants satisfied.")
+    print("[PASS] Package, workspace, and tooling invariants satisfied.")
 EOF
 
 # ------------------------------------------------------------------------------
-# 6. Governance Text Contracts
+# 6. Governance and Architecture Text Contracts
 # ------------------------------------------------------------------------------
 echo ""
-echo "--> 6. Checking governance text contracts..."
+echo "--> 6. Checking governance and architecture text contracts..."
 python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
 import sys, os
 
@@ -188,16 +295,32 @@ else:
     errors.append(".github/CODEOWNERS is missing")
 
 # 2. ADR-0001 status is Accepted
-adr_path = os.path.join(repo_root, "docs/adr/0001-adopt-trunk-based-development.md")
-if os.path.exists(adr_path):
-    with open(adr_path, "r", encoding="utf-8") as f:
+adr1_path = os.path.join(repo_root, "docs/adr/0001-adopt-trunk-based-development.md")
+if os.path.exists(adr1_path):
+    with open(adr1_path, "r", encoding="utf-8") as f:
         content = f.read()
         if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
             errors.append("ADR-0001 status is not Accepted")
 else:
     errors.append("docs/adr/0001-adopt-trunk-based-development.md is missing")
 
-# 3. CONTRIBUTING.md reserves Git/GitHub authority for the human
+# 3. ADR-0002 status is Accepted
+adr2_path = os.path.join(repo_root, "docs/adr/0002-use-jest-with-swc.md")
+if os.path.exists(adr2_path):
+    with open(adr2_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
+            errors.append("ADR-0002 status is not Accepted")
+        if "Jest 30" not in content:
+            errors.append("ADR-0002 must record Jest 30")
+        if "@swc/jest" not in content:
+            errors.append("ADR-0002 must record @swc/jest")
+        if "coverageProvider" not in content and "V8" not in content:
+            errors.append("ADR-0002 must record V8 coverage")
+else:
+    errors.append("docs/adr/0002-use-jest-with-swc.md is missing")
+
+# 4. CONTRIBUTING.md reserves Git/GitHub authority for the human
 contrib_path = os.path.join(repo_root, "CONTRIBUTING.md")
 if os.path.exists(contrib_path):
     with open(contrib_path, "r", encoding="utf-8") as f:
@@ -209,7 +332,7 @@ if os.path.exists(contrib_path):
 else:
     errors.append("CONTRIBUTING.md is missing")
 
-# 4. PR template contains required sections
+# 5. PR template contains required sections
 pr_path = os.path.join(repo_root, ".github/pull_request_template.md")
 if os.path.exists(pr_path):
     with open(pr_path, "r", encoding="utf-8") as f:
@@ -226,7 +349,7 @@ if errors:
         print(f"[FAIL] {err}", file=sys.stderr)
     sys.exit(1)
 else:
-    print("[PASS] Governance text contracts satisfied.")
+    print("[PASS] Governance and architecture text contracts satisfied.")
 EOF
 
 # ------------------------------------------------------------------------------
@@ -284,12 +407,12 @@ EOF
 echo ""
 if [ "${FAILED}" -ne 0 ]; then
   echo "=================================================================" >&2
-  echo "[FAIL] Repository governance verification failed. Fix violations above." >&2
+  echo "[FAIL] Repository verification failed. Fix violations above." >&2
   echo "=================================================================" >&2
   exit 1
 else
   echo "================================================================="
-  echo "[PASS] All repository governance verification checks passed."
+  echo "[PASS] All repository governance and tooling verification checks passed."
   echo "================================================================="
   exit 0
 fi

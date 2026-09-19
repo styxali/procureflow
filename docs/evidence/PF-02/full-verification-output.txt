@@ -1,0 +1,243 @@
+=================================================================
+ProcureFlow PF-02 Full Verification Suite
+=================================================================
+
+--> 1. pnpm clean
+$ bash -c 'shopt -s nullglob; rm -rf dist coverage packages/*/dist packages/*/coverage packages/*/.tsbuildinfo* .tsbuildinfo*'
+
+--> 2. pnpm install --frozen-lockfile
+Scope: all 2 workspace projects
+Already up to date
+Done in 444ms using pnpm v11.15.1
+
+--> 3. pnpm format:check
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+
+--> 4. pnpm lint
+$ eslint .
+
+--> 5. pnpm typecheck
+$ tsc --build --noEmit
+
+--> 6. pnpm test
+$ jest --no-color
+PASS @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✓ returns an existing non-empty value unchanged (1 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is missing (10 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is an empty string (1 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable contains only whitespace
+    ✓ never reads or depends on process.env when an environment dictionary is provided (1 ms)
+  MissingEnvironmentVariableError
+    ✓ extends Error and preserves the variableName property and name (1 ms)
+    ✓ never includes the raw or whitespace value in the error message
+
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.152 s, estimated 1 s
+Ran all test suites.
+
+--> 7. pnpm test:coverage
+$ jest --coverage --no-color
+PASS @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✓ returns an existing non-empty value unchanged (2 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is missing (7 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is an empty string
+    ✓ throws MissingEnvironmentVariableError when the environment variable contains only whitespace (1 ms)
+    ✓ never reads or depends on process.env when an environment dictionary is provided
+  MissingEnvironmentVariableError
+    ✓ extends Error and preserves the variableName property and name (1 ms)
+    ✓ never includes the raw or whitespace value in the error message (1 ms)
+
+----------------|---------|----------|---------|---------|-------------------
+File            | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+----------------|---------|----------|---------|---------|-------------------
+All files       |     100 |      100 |     100 |     100 |
+ environment.ts |     100 |      100 |     100 |     100 |
+ index.ts       |     100 |      100 |     100 |     100 |
+----------------|---------|----------|---------|---------|-------------------
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.482 s, estimated 1 s
+Ran all test suites.
+
+--> 8. pnpm build
+$ tsc --build tsconfig.build.json
+
+--> 9. pnpm repo:check
+$ bash scripts/repository/verify.sh
+=================================================================
+ProcureFlow Repository Governance & Baseline Verification
+Target Root: /Users/dev/Desktop/Ali/Projects/procureflow
+=================================================================
+
+--> 1. Checking required governance and tooling files...
+[PASS] Required file exists: CONTRIBUTING.md
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/adr/0002-use-jest-with-swc.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: docs/workflows/PF-02-typescript-quality-baseline.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+[PASS] Required file exists: tsconfig.base.json
+[PASS] Required file exists: tsconfig.json
+[PASS] Required file exists: tsconfig.build.json
+[PASS] Required file exists: jest.base.cjs
+[PASS] Required file exists: jest.config.cjs
+[PASS] Required file exists: eslint.config.mjs
+[PASS] Required file exists: .prettierrc.json
+[PASS] Required file exists: .prettierignore
+[PASS] Required file exists: packages/config/package.json
+[PASS] Required file exists: packages/config/README.md
+[PASS] Required file exists: packages/config/tsconfig.json
+[PASS] Required file exists: packages/config/tsconfig.build.json
+[PASS] Required file exists: packages/config/jest.config.cjs
+[PASS] Required file exists: packages/config/src/index.ts
+[PASS] Required file exists: packages/config/src/environment.ts
+[PASS] Required file exists: packages/config/src/environment.spec.ts
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+[PASS] JSON syntax valid: tsconfig.base.json
+[PASS] JSON syntax valid: tsconfig.json
+[PASS] JSON syntax valid: tsconfig.build.json
+[PASS] JSON syntax valid: .prettierrc.json
+[PASS] JSON syntax valid: packages/config/package.json
+[PASS] JSON syntax valid: packages/config/tsconfig.json
+[PASS] JSON syntax valid: packages/config/tsconfig.build.json
+
+--> 5. Checking package, workspace, and tooling invariants...
+[PASS] Package, workspace, and tooling invariants satisfied.
+
+--> 6. Checking governance and architecture text contracts...
+[PASS] Governance and architecture text contracts satisfied.
+
+--> 7. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+
+=================================================================
+[PASS] All repository governance and tooling verification checks passed.
+=================================================================
+
+--> 10. pnpm check
+$ pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build
+$ bash scripts/repository/verify.sh
+=================================================================
+ProcureFlow Repository Governance & Baseline Verification
+Target Root: /Users/dev/Desktop/Ali/Projects/procureflow
+=================================================================
+
+--> 1. Checking required governance and tooling files...
+[PASS] Required file exists: CONTRIBUTING.md
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/adr/0002-use-jest-with-swc.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: docs/workflows/PF-02-typescript-quality-baseline.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+[PASS] Required file exists: tsconfig.base.json
+[PASS] Required file exists: tsconfig.json
+[PASS] Required file exists: tsconfig.build.json
+[PASS] Required file exists: jest.base.cjs
+[PASS] Required file exists: jest.config.cjs
+[PASS] Required file exists: eslint.config.mjs
+[PASS] Required file exists: .prettierrc.json
+[PASS] Required file exists: .prettierignore
+[PASS] Required file exists: packages/config/package.json
+[PASS] Required file exists: packages/config/README.md
+[PASS] Required file exists: packages/config/tsconfig.json
+[PASS] Required file exists: packages/config/tsconfig.build.json
+[PASS] Required file exists: packages/config/jest.config.cjs
+[PASS] Required file exists: packages/config/src/index.ts
+[PASS] Required file exists: packages/config/src/environment.ts
+[PASS] Required file exists: packages/config/src/environment.spec.ts
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+[PASS] JSON syntax valid: tsconfig.base.json
+[PASS] JSON syntax valid: tsconfig.json
+[PASS] JSON syntax valid: tsconfig.build.json
+[PASS] JSON syntax valid: .prettierrc.json
+[PASS] JSON syntax valid: packages/config/package.json
+[PASS] JSON syntax valid: packages/config/tsconfig.json
+[PASS] JSON syntax valid: packages/config/tsconfig.build.json
+
+--> 5. Checking package, workspace, and tooling invariants...
+[PASS] Package, workspace, and tooling invariants satisfied.
+
+--> 6. Checking governance and architecture text contracts...
+[PASS] Governance and architecture text contracts satisfied.
+
+--> 7. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+
+=================================================================
+[PASS] All repository governance and tooling verification checks passed.
+=================================================================
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ tsc --build --noEmit
+$ jest --coverage
+PASS @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✓ returns an existing non-empty value unchanged (2 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is missing (7 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is an empty string (1 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable contains only whitespace (1 ms)
+    ✓ never reads or depends on process.env when an environment dictionary is provided
+  MissingEnvironmentVariableError
+    ✓ extends Error and preserves the variableName property and name (1 ms)
+    ✓ never includes the raw or whitespace value in the error message (3 ms)
+
+----------------|---------|----------|---------|---------|-------------------
+File            | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+----------------|---------|----------|---------|---------|-------------------
+All files       |     100 |      100 |     100 |     100 |
+ environment.ts |     100 |      100 |     100 |     100 |
+ index.ts       |     100 |      100 |     100 |     100 |
+----------------|---------|----------|---------|---------|-------------------
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.511 s, estimated 1 s
+Ran all test suites.
+$ tsc --build tsconfig.build.json
+
+=================================================================
+Full Verification Completed Successfully
+=================================================================

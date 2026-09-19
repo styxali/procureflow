@@ -1,0 +1,48 @@
+FAIL @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✓ returns an existing non-empty value unchanged (2 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is missing (12 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is an empty string (2 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable contains only whitespace
+    ✓ never reads or depends on process.env when an environment dictionary is provided
+  MissingEnvironmentVariableError
+    ✕ extends Error and preserves the variableName property and name
+    ✕ never includes the raw or whitespace value in the error message (1 ms)
+
+  ● MissingEnvironmentVariableError › extends Error and preserves the variableName property and name
+
+    TypeError: _environment.MissingEnvironmentVariableError is not a constructor
+
+      56 | describe("MissingEnvironmentVariableError", () => {
+      57 |   it("extends Error and preserves the variableName property and name", () => {
+    > 58 |     const error = new MissingEnvironmentVariableError("SECRET_KEY");
+         |                   ^
+      59 |
+      60 |     expect(error).toBeInstanceOf(Error);
+      61 |     expect(error.name).toBe("MissingEnvironmentVariableError");
+
+      at Object.<anonymous> (src/environment.spec.ts:58:19)
+
+  ● MissingEnvironmentVariableError › never includes the raw or whitespace value in the error message
+
+    TypeError: expect(received).toBeInstanceOf(expected)
+
+    Matcher error: expected value must be a function
+
+    Expected has value: undefined
+
+      74 |       throw new Error("Expected readRequiredEnvironmentVariable to throw");
+      75 |     } catch (err: unknown) {
+    > 76 |       expect(err).toBeInstanceOf(MissingEnvironmentVariableError);
+         |                   ^
+      77 |       const error = err as MissingEnvironmentVariableError;
+      78 |       expect(error.variableName).toBe("API_SECRET");
+      79 |       expect(error.message).toContain("API_SECRET");
+
+      at Object.toBeInstanceOf (src/environment.spec.ts:76:19)
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 5 passed, 7 total
+Snapshots:   0 total
+Time:        0.192 s, estimated 1 s
+Ran all test suites matching packages/config/src/environment.spec.ts.

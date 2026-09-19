@@ -1,0 +1,5 @@
+
+/Users/dev/Desktop/Ali/Projects/procureflow/packages/config/src/probe.focus.spec.ts
+  2:6  error  Unexpected focused test  jest/no-focused-tests
+
+✖ 1 problem (1 error, 0 warnings)
