@@ -1,0 +1,47 @@
+$ pnpm build
+$ tsc --build tsconfig.build.json
+
+--> Inspecting apps/api/dist contents:
+total 936
+drwxr-xr-x@ 13 dev  staff     416 Sep 19 18:15 .
+drwxr-xr-x@ 11 dev  staff     352 Sep 19 18:07 ..
+-rw-r--r--@  1 dev  staff  221663 Sep 19 18:15 .tsbuildinfo
+-rw-r--r--@  1 dev  staff  218663 Sep 19 18:07 .tsbuildinfo.build
+-rw-r--r--@  1 dev  staff      75 Sep 19 18:07 app.module.d.ts
+-rw-r--r--@  1 dev  staff     134 Sep 19 18:07 app.module.d.ts.map
+-rw-r--r--@  1 dev  staff    1038 Sep 19 18:07 app.module.js
+-rw-r--r--@  1 dev  staff     286 Sep 19 18:07 app.module.js.map
+drwxr-xr-x@ 10 dev  staff     320 Sep 19 18:07 health
+-rw-r--r--@  1 dev  staff     113 Sep 19 18:07 main.d.ts
+-rw-r--r--@  1 dev  staff     172 Sep 19 18:07 main.d.ts.map
+-rw-r--r--@  1 dev  staff     971 Sep 19 18:07 main.js
+-rw-r--r--@  1 dev  staff    1001 Sep 19 18:07 main.js.map
+
+--> Inspecting apps/api/dist/health contents:
+total 64
+drwxr-xr-x@ 10 dev  staff   320 Sep 19 18:07 .
+drwxr-xr-x@ 13 dev  staff   416 Sep 19 18:15 ..
+-rw-r--r--@  1 dev  staff   232 Sep 19 18:07 health.controller.d.ts
+-rw-r--r--@  1 dev  staff   286 Sep 19 18:07 health.controller.d.ts.map
+-rw-r--r--@  1 dev  staff  1501 Sep 19 18:07 health.controller.js
+-rw-r--r--@  1 dev  staff   409 Sep 19 18:07 health.controller.js.map
+-rw-r--r--@  1 dev  staff    81 Sep 19 18:07 health.module.d.ts
+-rw-r--r--@  1 dev  staff   150 Sep 19 18:07 health.module.d.ts.map
+-rw-r--r--@  1 dev  staff  1078 Sep 19 18:07 health.module.js
+-rw-r--r--@  1 dev  staff   304 Sep 19 18:07 health.module.js.map
+
+--> Verifying apps/api/dist/main.js exists and is non-empty:
+-rw-r--r--@ 1 dev  staff   971B Sep 19 18:07 apps/api/dist/main.js
+
+--> Verifying emitted declarations:
+export interface HealthLiveResponse {
+    readonly status: "ok";
+    readonly service: "procureflow-api";
+}
+export declare class HealthController {
+    getLive(): HealthLiveResponse;
+}
+//# sourceMappingURL=health.controller.d.ts.map
+export declare class AppModule {
+}
+//# sourceMappingURL=app.module.d.ts.map

@@ -1,0 +1,31 @@
+FAIL @procureflow/api apps/api/test/health-live.e2e-spec.ts
+  Health Liveness (e2e)
+    ✕ GET /health/live returns HTTP 200 with status=ok and service=procureflow-api (39 ms)
+    ✓ GET /health/ready does NOT exist (HTTP 404) (4 ms)
+
+  ● Health Liveness (e2e) › GET /health/live returns HTTP 200 with status=ok and service=procureflow-api
+
+    expected 200 "OK", got 404 "Not Found"
+
+      25 |     const response = await request(app.getHttpServer())
+      26 |       .get("/health/live")
+    > 27 |       .expect(200);
+         |        ^
+      28 |
+      29 |     expect(response.headers["content-type"]).toMatch(/application\/json/);
+      30 |     expect(response.body).toEqual({
+
+      at Object.expect (test/health-live.e2e-spec.ts:27:8)
+      ----
+      at Test._assertStatus (../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:309:14)
+      at ../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:365:13
+      at Test._assertFunction (../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:342:13)
+      at Test.assert (../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:195:23)
+      at localAssert (../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:138:14)
+      at Server.<anonymous> (../../node_modules/.pnpm/supertest@7.2.2_supports-color@8.1.1/node_modules/supertest/lib/test.js:152:11)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 1 passed, 2 total
+Snapshots:   0 total
+Time:        0.573 s, estimated 1 s
+Ran all test suites matching apps/api/test/health-live.e2e-spec.ts.

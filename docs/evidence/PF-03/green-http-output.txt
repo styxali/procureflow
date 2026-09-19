@@ -1,0 +1,10 @@
+PASS @procureflow/api apps/api/test/health-live.e2e-spec.ts
+  Health Liveness (e2e)
+    ✓ GET /health/live returns HTTP 200 with status=ok and service=procureflow-api (29 ms)
+    ✓ GET /health/ready does NOT exist (HTTP 404) (3 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+Snapshots:   0 total
+Time:        0.515 s, estimated 1 s
+Ran all test suites matching apps/api/test/health-live.e2e-spec.ts.

@@ -8,16 +8,17 @@
     "node": ">=24.18.0 <25"
   },
   "scripts": {
-    "clean": "bash -c 'shopt -s nullglob; rm -rf dist coverage packages/*/dist packages/*/coverage packages/*/.tsbuildinfo* .tsbuildinfo*'",
+    "clean": "bash -c 'shopt -s nullglob; rm -rf dist coverage packages/*/dist packages/*/coverage apps/*/dist apps/*/coverage packages/*/.tsbuildinfo* apps/*/.tsbuildinfo* .tsbuildinfo*'",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --build --noEmit",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "test:smoke:api": "node scripts/api/smoke-compiled.mjs",
     "build": "tsc --build tsconfig.build.json",
     "repo:check": "bash scripts/repository/verify.sh",
-    "check": "pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build"
+    "check": "pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api"
   },
   "packageManager": "pnpm@11.15.1+sha512.81350b07e53c9538a02f1f2303b4290fa2d7be04e56e2a970c4cc4b417dc761de196edabd49d55c7dc9580db81007c44143e4e3d7e462b3000d23c255122d065",
   "devDependencies": {

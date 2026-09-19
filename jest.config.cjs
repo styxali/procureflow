@@ -3,12 +3,15 @@ const baseConfig = require("./jest.base.cjs");
 /** @type {import('jest').Config} */
 module.exports = {
   ...baseConfig,
-  projects: ["<rootDir>/packages/*"],
+  projects: ["<rootDir>/packages/*", "<rootDir>/apps/*"],
   collectCoverageFrom: [
     "<rootDir>/packages/*/src/**/*.ts",
-    "!<rootDir>/packages/*/src/**/*.spec.ts",
-    "!<rootDir>/packages/*/src/**/*.test.ts",
-    "!<rootDir>/packages/*/src/**/*.d.ts",
+    "<rootDir>/apps/*/src/**/*.ts",
+    "!<rootDir>/**/src/**/*.spec.ts",
+    "!<rootDir>/**/src/**/*.test.ts",
+    "!<rootDir>/**/src/**/*.e2e-spec.ts",
+    "!<rootDir>/**/src/**/*.d.ts",
+    "!<rootDir>/apps/api/src/main.ts",
   ],
   coverageDirectory: "<rootDir>/coverage",
   coverageReporters: ["text", "lcov", "json-summary"],

@@ -1,0 +1,22 @@
+$ jest --coverage --no-color
+PASS @procureflow/api apps/api/test/health-live.e2e-spec.ts
+PASS @procureflow/config packages/config/src/environment.spec.ts
+-----------------------|---------|----------|---------|---------|-------------------
+File                   | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-----------------------|---------|----------|---------|---------|-------------------
+All files              |     100 |      100 |     100 |     100 |
+ apps/api/src          |     100 |      100 |     100 |     100 |
+  app.module.ts        |     100 |      100 |     100 |     100 |
+ apps/api/src/health   |     100 |      100 |     100 |     100 |
+  health.controller.ts |     100 |      100 |     100 |     100 |
+  health.module.ts     |     100 |      100 |     100 |     100 |
+ packages/config/src   |     100 |      100 |     100 |     100 |
+  environment.ts       |     100 |      100 |     100 |     100 |
+  index.ts             |     100 |      100 |     100 |     100 |
+-----------------------|---------|----------|---------|---------|-------------------
+
+Test Suites: 2 passed, 2 total
+Tests:       9 passed, 9 total
+Snapshots:   0 total
+Time:        1.376 s
+Ran all test suites in 2 projects.
