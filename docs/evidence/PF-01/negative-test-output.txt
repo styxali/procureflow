@@ -1,0 +1,107 @@
+=== PF-01 REPOSITORY VERIFIER NEGATIVE DRILL ===
+
+Objective: Verify fail-closed behavior of scripts/repository/verify.sh without modifying the working tree.
+Technique: Isolated temporary workspace copy with baseline validation, single-file deletion mutation, and automatic cleanup.
+
+1. Created temporary workspace: /var/folders/tl/2qhp_rgn4cj4wlzcc7crdhgw0000gn/T/tmp3fo3e2qe
+   Mirrored 12 governance files and preserved executable permissions.
+
+2. Baseline execution against valid temporary workspace:
+$ bash scripts/repository/verify.sh
+[stdout]
+=================================================================
+ProcureFlow Repository Governance Verification (PF-01)
+Target Root: /private/var/folders/tl/2qhp_rgn4cj4wlzcc7crdhgw0000gn/T/tmp3fo3e2qe
+=================================================================
+
+--> 1. Checking required PF-01 governance files...
+[PASS] Required file exists: CONTRIBUTING.md
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+
+--> 5. Checking package and workspace invariants...
+[PASS] package.json and pnpm-workspace.yaml invariants satisfied.
+
+--> 6. Checking governance text contracts...
+[PASS] Governance text contracts satisfied.
+
+--> 7. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+
+=================================================================
+[PASS] All repository governance verification checks passed.
+=================================================================
+[exit_code]: 0
+
+3. Induced negative mutation: deleted required file CONTRIBUTING.md from temporary workspace.
+
+4. Negative execution against corrupted temporary workspace:
+$ bash scripts/repository/verify.sh
+[stdout]
+=================================================================
+ProcureFlow Repository Governance Verification (PF-01)
+Target Root: /private/var/folders/tl/2qhp_rgn4cj4wlzcc7crdhgw0000gn/T/tmp3fo3e2qe
+=================================================================
+
+--> 1. Checking required PF-01 governance files...
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+
+--> 5. Checking package and workspace invariants...
+[PASS] package.json and pnpm-workspace.yaml invariants satisfied.
+
+--> 6. Checking governance text contracts...
+
+--> 7. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+[stderr]
+[FAIL] Missing required file: CONTRIBUTING.md
+[FAIL] CONTRIBUTING.md is missing
+=================================================================
+[FAIL] Repository governance verification failed. Fix violations above.
+=================================================================
+[exit_code]: 1
+
+5. Result Analysis:
+   - Expected exit code 1 observed: True
+   - Expected missing file detected: True (Missing required file: CONTRIBUTING.md)
+   - Temporary directory automatically removed at context manager exit.
+   - Real repository remained 100% untouched.
