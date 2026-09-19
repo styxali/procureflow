@@ -1,0 +1,1 @@
+packages/config/src/environment.spec.ts(3,3): error TS2305: Module '"./environment.js"' has no exported member 'MissingEnvironmentVariableError'.

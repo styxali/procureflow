@@ -1,20 +1,38 @@
 {
-    "name": "procureflow",
-    "version": "0.0.0",
-    "private": true,
-    "description": "Production-grade event-driven procurement platform built through TDD and staff-level engineering practices.",
-    "license": "UNLICENSED",
-    "engines": {
-        "node": ">=24.18.0 <25"
-    },
-    "scripts": {
-        "repo:check": "bash scripts/repository/verify.sh",
-        "check": "pnpm run repo:check && pnpm run check:workspace",
-        "check:workspace": "pnpm --recursive --if-present run check",
-        "test": "pnpm --recursive --if-present run test",
-        "typecheck": "pnpm --recursive --if-present run typecheck",
-        "lint": "pnpm --recursive --if-present run lint",
-        "format:check": "pnpm --recursive --if-present run format:check"
-    },
-    "packageManager": "pnpm@11.15.1+sha512.81350b07e53c9538a02f1f2303b4290fa2d7be04e56e2a970c4cc4b417dc761de196edabd49d55c7dc9580db81007c44143e4e3d7e462b3000d23c255122d065"
+  "name": "procureflow",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Production-grade event-driven procurement platform built through TDD and staff-level engineering practices.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.18.0 <25"
+  },
+  "scripts": {
+    "clean": "bash -c 'shopt -s nullglob; rm -rf dist coverage packages/*/dist packages/*/coverage packages/*/.tsbuildinfo* .tsbuildinfo*'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "tsc --build --noEmit",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "build": "tsc --build tsconfig.build.json",
+    "repo:check": "bash scripts/repository/verify.sh",
+    "check": "pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build"
+  },
+  "packageManager": "pnpm@11.15.1+sha512.81350b07e53c9538a02f1f2303b4290fa2d7be04e56e2a970c4cc4b417dc761de196edabd49d55c7dc9580db81007c44143e4e3d7e462b3000d23c255122d065",
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@swc/core": "1.16.2",
+    "@swc/jest": "0.2.39",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.13.6",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-jest": "29.16.6",
+    "globals": "17.12.0",
+    "jest": "30.5.2",
+    "prettier": "3.9.8",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.70.0"
+  }
 }

@@ -1,0 +1,5 @@
+packages/config/src/probe.strictness.ts(7,7): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+packages/config/src/probe.strictness.ts(13,7): error TS2375: Type '{ timeout: undefined; }' is not assignable to type 'ProbeOptions' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'timeout' are incompatible.
+    Type 'undefined' is not assignable to type 'number'.

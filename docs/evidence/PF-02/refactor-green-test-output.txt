@@ -1,0 +1,16 @@
+PASS @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✓ returns an existing non-empty value unchanged (2 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is missing (10 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable is an empty string (1 ms)
+    ✓ throws MissingEnvironmentVariableError when the environment variable contains only whitespace
+    ✓ never reads or depends on process.env when an environment dictionary is provided (1 ms)
+  MissingEnvironmentVariableError
+    ✓ extends Error and preserves the variableName property and name
+    ✓ never includes the raw or whitespace value in the error message
+
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.246 s, estimated 1 s
+Ran all test suites matching packages/config/src/environment.spec.ts.

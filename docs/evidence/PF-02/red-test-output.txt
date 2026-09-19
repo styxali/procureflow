@@ -1,0 +1,101 @@
+FAIL @procureflow/config packages/config/src/environment.spec.ts
+  readRequiredEnvironmentVariable
+    ✕ returns an existing non-empty value unchanged (3 ms)
+    ✕ throws when the environment variable is missing
+    ✕ throws when the environment variable is an empty string
+    ✕ throws when the environment variable contains only whitespace (1 ms)
+    ✕ never reads or depends on process.env when an environment dictionary is provided
+
+  ● readRequiredEnvironmentVariable › returns an existing non-empty value unchanged
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "8080"
+    Received: undefined
+
+       9 |     const value = readRequiredEnvironmentVariable("APP_PORT", env);
+      10 |
+    > 11 |     expect(value).toBe("8080");
+         |                   ^
+      12 |   });
+      13 |
+      14 |   it("throws when the environment variable is missing", () => {
+
+      at Object.toBe (src/environment.spec.ts:11:19)
+
+  ● readRequiredEnvironmentVariable › throws when the environment variable is missing
+
+    expect(received).toThrow(expected)
+
+    Expected pattern: /DATABASE_URL/
+
+    Received function did not throw
+
+      15 |     const env: Record<string, string | undefined> = {};
+      16 |
+    > 17 |     expect(() => readRequiredEnvironmentVariable("DATABASE_URL", env)).toThrow(
+         |                                                                        ^
+      18 |       /DATABASE_URL/,
+      19 |     );
+      20 |   });
+
+      at Object.toThrow (src/environment.spec.ts:17:72)
+
+  ● readRequiredEnvironmentVariable › throws when the environment variable is an empty string
+
+    expect(received).toThrow(expected)
+
+    Expected pattern: /API_KEY/
+
+    Received function did not throw
+
+      25 |     };
+      26 |
+    > 27 |     expect(() => readRequiredEnvironmentVariable("API_KEY", env)).toThrow(
+         |                                                                   ^
+      28 |       /API_KEY/,
+      29 |     );
+      30 |   });
+
+      at Object.toThrow (src/environment.spec.ts:27:67)
+
+  ● readRequiredEnvironmentVariable › throws when the environment variable contains only whitespace
+
+    expect(received).toThrow(expected)
+
+    Expected pattern: /CACHE_HOST/
+
+    Received function did not throw
+
+      35 |     };
+      36 |
+    > 37 |     expect(() => readRequiredEnvironmentVariable("CACHE_HOST", env)).toThrow(
+         |                                                                      ^
+      38 |       /CACHE_HOST/,
+      39 |     );
+      40 |   });
+
+      at Object.toThrow (src/environment.spec.ts:37:70)
+
+  ● readRequiredEnvironmentVariable › never reads or depends on process.env when an environment dictionary is provided
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "configured-value"
+    Received: undefined
+
+      47 |
+      48 |     expect(process.env[syntheticKey]).toBeUndefined();
+    > 49 |     expect(readRequiredEnvironmentVariable(syntheticKey, syntheticEnv)).toBe("configured-value");
+         |                                                                         ^
+      50 |   });
+      51 | });
+      52 |
+
+      at Object.toBe (src/environment.spec.ts:49:73)
+
+Test Suites: 1 failed, 1 total
+Tests:       5 failed, 5 total
+Snapshots:   0 total
+Time:        0.172 s, estimated 1 s
+Ran all test suites matching packages/config/src/environment.spec.ts.
