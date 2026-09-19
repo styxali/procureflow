@@ -1,0 +1,13 @@
+{
+  "action": "opened",
+  "pull_request": {
+    "number": 8,
+    "draft": true,
+    "head": {
+      "ref": "ci/7-staged-validation"
+    },
+    "base": {
+      "ref": "main"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+$ pnpm act:pr
+$ bash scripts/ci/run-act.sh pr
+==> Simulating Ready PR event with act...
+INFO[0000] Using docker host 'unix:///var/run/docker.sock', and daemon socket 'unix:///var/run/docker.sock'
+*DRYRUN* [CI/Quick Validation] ⭐ Run Set up job
+*DRYRUN* [CI/Quick Validation] 🚀  Start image=catthehacker/ubuntu:act-latest
+*DRYRUN* [CI/Quick Validation]   🐳  docker pull image=catthehacker/ubuntu:act-latest platform=linux/amd64 username= forcePull=true
+*DRYRUN* [CI/Quick Validation]   🐳  docker create image=catthehacker/ubuntu:act-latest platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Quick Validation]   🐳  docker run image=catthehacker/ubuntu:act-latest platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Set up job
+*DRYRUN* [CI/Quick Validation]   ☁  git clone 'https://github.com/pnpm/action-setup' # ref=fe02b34f77f8bc703788d5817da081398fad5dd2
+*DRYRUN* [CI/Quick Validation]   ☁  git clone 'https://github.com/actions/setup-node' # ref=49933ea5288caeca8642d1e84afbd3f7d6820020
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Checkout repository
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Checkout repository [28.788375ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Setup pnpm
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Setup pnpm [15.184375ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Setup Node.js
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Setup Node.js [12.789708ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Install dependencies
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Install dependencies [31.395125ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Execute Quick validation
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Execute Quick validation [31.753ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Post Setup Node.js
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Post Setup Node.js [10.661ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Post Setup pnpm
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Post Setup pnpm [28.075ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Complete job
+*DRYRUN* [CI/Quick Validation] Cleaning up container for job Quick Validation
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Complete job
+*DRYRUN* [CI/Quick Validation] 🏁  Job succeeded
+
+[act] Ready PR simulation: Quick PASS, Deep skipped.
+Exit code: 0

@@ -80,6 +80,15 @@ REQUIRED_FILES=(
   "apps/api/src/health/health.module.ts"
   "apps/api/src/health/health.controller.ts"
   "apps/api/test/health-live.e2e-spec.ts"
+  ".github/workflows/ci.yml"
+  "docs/adr/0004-use-staged-github-actions-ci.md"
+  "docs/guides/continuous-integration.md"
+  "docs/workflows/PF-04-staged-github-actions-ci.md"
+  "scripts/ci/run-act.sh"
+  "scripts/ci/fixtures/event-pr-draft.json"
+  "scripts/ci/fixtures/event-pr-ready.json"
+  "scripts/ci/fixtures/event-dispatch-quick.json"
+  "scripts/ci/fixtures/event-dispatch-full.json"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -99,6 +108,7 @@ EXECUTABLE_SCRIPTS=(
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
   "scripts/api/smoke-compiled.mjs"
+  "scripts/ci/run-act.sh"
 )
 
 for script in "${EXECUTABLE_SCRIPTS[@]}"; do
@@ -117,6 +127,7 @@ echo "--> 3. Checking shell syntax with bash -n..."
 SHELL_SCRIPTS=(
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
+  "scripts/ci/run-act.sh"
 )
 
 for script in "${SHELL_SCRIPTS[@]}"; do
@@ -147,6 +158,10 @@ JSON_FILES=(
   "apps/api/package.json"
   "apps/api/tsconfig.json"
   "apps/api/tsconfig.build.json"
+  "scripts/ci/fixtures/event-pr-draft.json"
+  "scripts/ci/fixtures/event-pr-ready.json"
+  "scripts/ci/fixtures/event-dispatch-quick.json"
+  "scripts/ci/fixtures/event-dispatch-full.json"
 )
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -197,7 +212,9 @@ try:
     scripts = pkg.get("scripts", {})
     required_scripts = [
         "clean", "format", "format:check", "lint", "typecheck",
-        "test", "test:coverage", "test:smoke:api", "build", "repo:check", "check"
+        "test", "test:coverage", "test:smoke:api", "build", "repo:check",
+        "ci:quick", "ci:deep", "ci:full", "check",
+        "act:list", "act:draft", "act:pr", "act:quick", "act:full"
     ]
     for req_s in required_scripts:
         if req_s not in scripts:
@@ -207,10 +224,13 @@ try:
             if "--recursive" in s_cmd or " -r " in s_cmd:
                 errors.append(f'Root script {req_s!r} must be non-recursive, found recursive flag: {s_cmd!r}')
 
-    # Check that check script includes smoke test
+    # Check that ci:deep and check scripts verify the compiled process smoke
+    ci_deep_script = scripts.get("ci:deep", "")
+    if "test:smoke:api" not in ci_deep_script:
+        errors.append("Root ci:deep script must include test:smoke:api")
     check_script = scripts.get("check", "")
-    if "test:smoke:api" not in check_script:
-        errors.append("Root check script must include test:smoke:api")
+    if "ci:full" not in check_script and "test:smoke:api" not in check_script:
+        errors.append("Root check script must include ci:full or test:smoke:api")
 
     # Check exact pinning of devDependencies
     dev_deps = pkg.get("devDependencies", {})
@@ -421,6 +441,31 @@ if os.path.exists(pr_path):
 else:
     errors.append(".github/pull_request_template.md is missing")
 
+# 7. ADR-0004 status is Accepted
+adr4_path = os.path.join(repo_root, "docs/adr/0004-use-staged-github-actions-ci.md")
+if os.path.exists(adr4_path):
+    with open(adr4_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
+            errors.append("ADR-0004 status is not Accepted")
+        if "staged" not in content.lower():
+            errors.append("ADR-0004 must record staged execution")
+        if "act" not in content.lower():
+            errors.append("ADR-0004 must record act simulation")
+else:
+    errors.append("docs/adr/0004-use-staged-github-actions-ci.md is missing")
+
+# 8. CI guide documents repository commands and execution model
+ci_guide_path = os.path.join(repo_root, "docs/guides/continuous-integration.md")
+if os.path.exists(ci_guide_path):
+    with open(ci_guide_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        for req_cmd in ["ci:quick", "ci:deep", "ci:full", "act:list", "act:draft", "act:pr"]:
+            if req_cmd not in content:
+                errors.append(f"docs/guides/continuous-integration.md missing command documentation: {req_cmd}")
+else:
+    errors.append("docs/guides/continuous-integration.md is missing")
+
 if errors:
     for err in errors:
         print(f"[FAIL] {err}", file=sys.stderr)
@@ -430,10 +475,94 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 7. Filesystem Suspicious-File Scan (Offline / Non-Git)
+# 7. CI Workflow and Supply-Chain Invariants
 # ------------------------------------------------------------------------------
 echo ""
-echo "--> 7. Performing filesystem-level suspicious-file scan..."
+echo "--> 7. Verifying CI workflow and supply-chain invariants..."
+python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
+import sys, os, re
+
+repo_root = sys.argv[1]
+errors = []
+
+ci_workflow = os.path.join(repo_root, ".github/workflows/ci.yml")
+if not os.path.exists(ci_workflow):
+    errors.append("Authoritative workflow .github/workflows/ci.yml is missing")
+else:
+    with open(ci_workflow, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    # Invariant 1: No pull_request_target
+    if "pull_request_target" in content:
+        errors.append(".github/workflows/ci.yml must not use pull_request_target")
+
+    # Invariant 2: Least privilege token (contents: read, no writes)
+    if "contents: read" not in content:
+        errors.append(".github/workflows/ci.yml must specify 'contents: read'")
+    for forbidden in ["contents: write", "write-all", "id-token: write", "packages: write", "actions: write", "pull-requests: write"]:
+        if forbidden in content:
+            errors.append(f".github/workflows/ci.yml contains forbidden permission: {forbidden!r}")
+
+    # Invariant 3: No self-hosted runners
+    if "self-hosted" in content:
+        errors.append(".github/workflows/ci.yml must not target self-hosted runners")
+
+    # Invariant 4: No secret references
+    if "secrets." in content:
+        errors.append(".github/workflows/ci.yml must not reference secrets")
+
+    # Invariant 5: Concurrency cancellation
+    if "concurrency:" not in content or "cancel-in-progress: true" not in content:
+        errors.append(".github/workflows/ci.yml must configure concurrency with cancel-in-progress: true")
+
+    # Invariant 6: Checkout persist-credentials: false
+    if "persist-credentials: false" not in content:
+        errors.append(".github/workflows/ci.yml must configure persist-credentials: false on checkout")
+
+    # Invariant 7: Frozen-lockfile remote install
+    if "pnpm install --frozen-lockfile" not in content:
+        errors.append(".github/workflows/ci.yml must execute 'pnpm install --frozen-lockfile'")
+
+    # Invariant 8: External actions must be pinned to immutable 40-hex commit SHAs
+    uses_matches = re.findall(r'uses:\s*([^\s#]+)', content)
+    for ref_str in uses_matches:
+        ref_str = ref_str.strip().strip("'").strip('"')
+        if ref_str.startswith("./"):
+            continue
+        if "@" not in ref_str:
+            errors.append(f".github/workflows/ci.yml action reference missing version pin: {ref_str}")
+            continue
+        action_name, action_ref = ref_str.split("@", 1)
+        action_ref = action_ref.split("#")[0].strip().strip("'").strip('"')
+        if not re.fullmatch(r'[0-9a-f]{40}', action_ref):
+            errors.append(f".github/workflows/ci.yml action {action_name!r} is not pinned to an immutable 40-hex commit SHA, found: {action_ref!r}")
+
+# Verify no legacy/unsupported workflows introduce self-hosted or secrets
+workflows_dir = os.path.join(repo_root, ".github/workflows")
+if os.path.exists(workflows_dir):
+    for wf in os.listdir(workflows_dir):
+        if wf.endswith((".yml", ".yaml")) and wf != "ci.yml":
+            wf_path = os.path.join(workflows_dir, wf)
+            with open(wf_path, "r", encoding="utf-8") as f:
+                wf_c = f.read()
+            if "self-hosted" in wf_c:
+                errors.append(f"Non-authoritative workflow {wf} references self-hosted runners")
+            if "pull_request_target" in wf_c:
+                errors.append(f"Workflow {wf} contains forbidden pull_request_target")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] CI workflow and supply-chain invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 8. Filesystem Suspicious-File Scan (Offline / Non-Git)
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 8. Performing filesystem-level suspicious-file scan..."
 python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
 import sys, os
 
@@ -479,7 +608,7 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 8. Final Decision
+# 9. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

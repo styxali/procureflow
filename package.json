@@ -18,7 +18,15 @@
     "test:smoke:api": "node scripts/api/smoke-compiled.mjs",
     "build": "tsc --build tsconfig.build.json",
     "repo:check": "bash scripts/repository/verify.sh",
-    "check": "pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api"
+    "ci:quick": "pnpm run repo:check && pnpm run format:check && pnpm run lint && pnpm run typecheck",
+    "ci:deep": "pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api",
+    "ci:full": "pnpm run ci:quick && pnpm run ci:deep",
+    "check": "pnpm run ci:full",
+    "act:list": "bash scripts/ci/run-act.sh list",
+    "act:draft": "bash scripts/ci/run-act.sh draft",
+    "act:pr": "bash scripts/ci/run-act.sh pr",
+    "act:quick": "bash scripts/ci/run-act.sh quick",
+    "act:full": "bash scripts/ci/run-act.sh full"
   },
   "packageManager": "pnpm@11.15.1+sha512.81350b07e53c9538a02f1f2303b4290fa2d7be04e56e2a970c4cc4b417dc761de196edabd49d55c7dc9580db81007c44143e4e3d7e462b3000d23c255122d065",
   "devDependencies": {
