@@ -650,9 +650,9 @@ The repository does not claim those capabilities before their corresponding PRs 
 
 See:
 
-- [Engineering Game](docs/workflows/00-procureflow-engineering-game.md)
-- [Contributing](CONTRIBUTING.md)
-- [GitHub Workflow](docs/guides/github-workflow.md)
+- `Engineering Game` (`docs/workflows/00-procureflow-engineering-game.md`)
+- `Contributing` (`CONTRIBUTING.md`)
+- `GitHub Workflow` (`docs/guides/github-workflow.md`)
 ```
 
 ## Planned architecture language
@@ -1143,18 +1143,13 @@ Responsibilities:
 2. resolve repository root;
 3. verify GitHub authentication;
 4. print repository identity;
-5. enable Issues;
-6. enable squash merge;
-7. disable merge commits;
-8. disable rebase merge;
-9. set squash message behavior;
-10. delete head branches after merge;
-11. allow PR branch updates;
-12. validate `.github/rulesets/main.json`;
-13. inspect ruleset API availability;
-14. create or update `main-protection`;
-15. report policy-only mode honestly if unavailable;
-16. show active default-branch rules when possible.
+5. enable squash merge;
+6. disable merge commits;
+7. disable rebase merge;
+8. delete head branches after merge;
+9. validate `.github/rulesets/main.json`;
+10. inspect ruleset API availability;
+11. report policy-only mode honestly if unavailable.
 
 The script uses standard GitHub CLI commands (`gh repo edit`) to apply repository settings. If calling the ruleset REST API directly, exact verification of the currently supported GitHub API version is a human execution-time gate; do not hard-code unverified version headers.
 
@@ -1164,13 +1159,10 @@ The current GitHub CLI supports:
 
 ```bash
 gh repo edit \
-  --enable-issues \
   --enable-squash-merge \
   --enable-merge-commit=false \
   --enable-rebase-merge=false \
-  --squash-merge-commit-message=pr-title-description \
-  --delete-branch-on-merge \
-  --allow-update-branch
+  --delete-branch-on-merge
 ```
 
 Do not alter repository visibility in this script.
@@ -2091,7 +2083,6 @@ squash merge: enabled
 merge commits: disabled
 rebase merge: disabled
 head branch deletion: enabled
-update branch: enabled
 ```
 
 Inspect rules:
