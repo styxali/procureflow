@@ -3,7 +3,8 @@
 # verify.sh
 #
 # Offline repository governance and quality baseline verifier for ProcureFlow.
-# Covers PF-01 (Repository Governance) and PF-02 (TypeScript/Jest Baseline).
+# Covers PF-01 (Repository Governance), PF-02 (TypeScript/Jest Baseline),
+# and PF-03 (NestJS Express API & Lifecycle Baseline).
 #
 # Invariants:
 # - 100% Git-free (never executes git, gh, hub, or delegates Git authority).
@@ -33,10 +34,10 @@ pass() {
 }
 
 # ------------------------------------------------------------------------------
-# 1. Required Governance and Tooling Files
+# 1. Required Governance, Tooling, and Application Files
 # ------------------------------------------------------------------------------
 echo ""
-echo "--> 1. Checking required governance and tooling files..."
+echo "--> 1. Checking required governance, tooling, and application files..."
 REQUIRED_FILES=(
   "CONTRIBUTING.md"
   ".github/CODEOWNERS"
@@ -44,12 +45,15 @@ REQUIRED_FILES=(
   ".github/rulesets/main.json"
   "docs/adr/0001-adopt-trunk-based-development.md"
   "docs/adr/0002-use-jest-with-swc.md"
+  "docs/adr/0003-use-nestjs-with-express.md"
   "docs/guides/github-workflow.md"
   "docs/workflows/00-procureflow-engineering-game.md"
   "docs/workflows/PF-01-repository-governance.md"
   "docs/workflows/PF-02-typescript-quality-baseline.md"
+  "docs/workflows/PF-03-first-nestjs-api.md"
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
+  "scripts/api/smoke-compiled.mjs"
   "tsconfig.base.json"
   "tsconfig.json"
   "tsconfig.build.json"
@@ -66,6 +70,16 @@ REQUIRED_FILES=(
   "packages/config/src/index.ts"
   "packages/config/src/environment.ts"
   "packages/config/src/environment.spec.ts"
+  "apps/api/package.json"
+  "apps/api/README.md"
+  "apps/api/tsconfig.json"
+  "apps/api/tsconfig.build.json"
+  "apps/api/jest.config.cjs"
+  "apps/api/src/main.ts"
+  "apps/api/src/app.module.ts"
+  "apps/api/src/health/health.module.ts"
+  "apps/api/src/health/health.controller.ts"
+  "apps/api/test/health-live.e2e-spec.ts"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -84,6 +98,7 @@ echo "--> 2. Verifying executable permissions on scripts..."
 EXECUTABLE_SCRIPTS=(
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
+  "scripts/api/smoke-compiled.mjs"
 )
 
 for script in "${EXECUTABLE_SCRIPTS[@]}"; do
@@ -99,7 +114,12 @@ done
 # ------------------------------------------------------------------------------
 echo ""
 echo "--> 3. Checking shell syntax with bash -n..."
-for script in "${EXECUTABLE_SCRIPTS[@]}"; do
+SHELL_SCRIPTS=(
+  "scripts/github/apply-repository-governance.sh"
+  "scripts/repository/verify.sh"
+)
+
+for script in "${SHELL_SCRIPTS[@]}"; do
   if [ -f "${REPO_ROOT}/${script}" ]; then
     if bash -n "${REPO_ROOT}/${script}"; then
       pass "Shell syntax clean: ${script}"
@@ -124,6 +144,9 @@ JSON_FILES=(
   "packages/config/package.json"
   "packages/config/tsconfig.json"
   "packages/config/tsconfig.build.json"
+  "apps/api/package.json"
+  "apps/api/tsconfig.json"
+  "apps/api/tsconfig.build.json"
 )
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -174,7 +197,7 @@ try:
     scripts = pkg.get("scripts", {})
     required_scripts = [
         "clean", "format", "format:check", "lint", "typecheck",
-        "test", "test:coverage", "build", "repo:check", "check"
+        "test", "test:coverage", "test:smoke:api", "build", "repo:check", "check"
     ]
     for req_s in required_scripts:
         if req_s not in scripts:
@@ -183,6 +206,11 @@ try:
             s_cmd = scripts[req_s]
             if "--recursive" in s_cmd or " -r " in s_cmd:
                 errors.append(f'Root script {req_s!r} must be non-recursive, found recursive flag: {s_cmd!r}')
+
+    # Check that check script includes smoke test
+    check_script = scripts.get("check", "")
+    if "test:smoke:api" not in check_script:
+        errors.append("Root check script must include test:smoke:api")
 
     # Check exact pinning of devDependencies
     dev_deps = pkg.get("devDependencies", {})
@@ -241,6 +269,13 @@ for w_pkg_path in workspace_pkg_paths:
                     if not dep_ver.startswith("workspace:"):
                         errors.append(f'Workspace package {rel_path} internal dependency {dep_name!r} must use workspace protocol (e.g. "workspace:*"), found: {dep_ver!r}')
 
+        # Check exact pinning of all package dependencies
+        for dep_type in ["dependencies", "devDependencies"]:
+            for dep_name, dep_ver in w_pkg.get(dep_type, {}).items():
+                if not dep_ver.startswith("workspace:"):
+                    if any(dep_ver.startswith(p) for p in ["^", "~", ">", "<", "=", "*"]):
+                        errors.append(f'Workspace package {rel_path} dependency {dep_name!r} has range selector: {dep_ver!r}')
+
         # Node engine policy check
         w_node = w_pkg.get("engines", {}).get("node", "")
         if w_node and ("24.18.0" not in w_node and not (">=24" in w_node or ">= 24" in w_node)):
@@ -265,6 +300,32 @@ if os.path.exists(config_pkg_path):
         errors.append(f"Failed to inspect packages/config/package.json: {e}")
 else:
     errors.append("packages/config/package.json is missing")
+
+# Verify @procureflow/api specific package contract
+api_pkg_path = os.path.join(repo_root, "apps/api/package.json")
+if os.path.exists(api_pkg_path):
+    try:
+        with open(api_pkg_path, "r", encoding="utf-8") as f:
+            a_pkg = json.load(f)
+        if a_pkg.get("name") != "@procureflow/api":
+            errors.append(f'apps/api/package.json name must be \"@procureflow/api\", found: {a_pkg.get("name")!r}')
+        api_scripts = a_pkg.get("scripts", {})
+        required_api_scripts = ["clean", "format:check", "lint", "typecheck", "test", "test:coverage", "test:open-handles", "build"]
+        for ras in required_api_scripts:
+            if ras not in api_scripts:
+                errors.append(f'apps/api/package.json missing required script: {ras!r}')
+        api_deps = a_pkg.get("dependencies", {})
+        for req_dep in ["@nestjs/common", "@nestjs/core", "@nestjs/platform-express", "reflect-metadata", "rxjs"]:
+            if req_dep not in api_deps:
+                errors.append(f'apps/api/package.json missing required runtime dependency: {req_dep!r}')
+        api_dev_deps = a_pkg.get("devDependencies", {})
+        for req_dev in ["@nestjs/testing", "supertest", "@types/supertest"]:
+            if req_dev not in api_dev_deps:
+                errors.append(f'apps/api/package.json missing required devDependency: {req_dev!r}')
+    except Exception as e:
+        errors.append(f"Failed to inspect apps/api/package.json: {e}")
+else:
+    errors.append("apps/api/package.json is missing")
 
 if errors:
     for err in errors:
@@ -320,7 +381,23 @@ if os.path.exists(adr2_path):
 else:
     errors.append("docs/adr/0002-use-jest-with-swc.md is missing")
 
-# 4. CONTRIBUTING.md reserves Git/GitHub authority for the human
+# 4. ADR-0003 status is Accepted
+adr3_path = os.path.join(repo_root, "docs/adr/0003-use-nestjs-with-express.md")
+if os.path.exists(adr3_path):
+    with open(adr3_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
+            errors.append("ADR-0003 status is not Accepted")
+        if "NestJS" not in content:
+            errors.append("ADR-0003 must record NestJS")
+        if "Express" not in content:
+            errors.append("ADR-0003 must record Express")
+        if "liveness" not in content.lower():
+            errors.append("ADR-0003 must record liveness")
+else:
+    errors.append("docs/adr/0003-use-nestjs-with-express.md is missing")
+
+# 5. CONTRIBUTING.md reserves Git/GitHub authority for the human
 contrib_path = os.path.join(repo_root, "CONTRIBUTING.md")
 if os.path.exists(contrib_path):
     with open(contrib_path, "r", encoding="utf-8") as f:
@@ -332,7 +409,7 @@ if os.path.exists(contrib_path):
 else:
     errors.append("CONTRIBUTING.md is missing")
 
-# 5. PR template contains required sections
+# 6. PR template contains required sections
 pr_path = os.path.join(repo_root, ".github/pull_request_template.md")
 if os.path.exists(pr_path):
     with open(pr_path, "r", encoding="utf-8") as f:
@@ -412,7 +489,7 @@ if [ "${FAILED}" -ne 0 ]; then
   exit 1
 else
   echo "================================================================="
-  echo "[PASS] All repository governance and tooling verification checks passed."
+  echo "[PASS] All repository governance, tooling, and application verification checks passed."
   echo "================================================================="
   exit 0
 fi

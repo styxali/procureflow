@@ -1,0 +1,26 @@
+=================================================================
+ProcureFlow Compiled Process Smoke Test
+Binary: /Users/dev/.nvm/versions/node/v24.18.0/bin/node
+Target: /Users/dev/Desktop/Ali/Projects/procureflow/apps/api/dist/main.js
+=================================================================
+[smoke] Selected ephemeral port: 50953
+[smoke] Spawning compiled application process...
+[smoke] Waiting for server startup (timeout: 10000ms)...
+[smoke] Received HTTP response with status: 200
+[smoke] Response body verified: {"status":"ok","service":"procureflow-api"}
+[smoke] Sending SIGTERM to child process...
+[smoke] Child process exited cleanly (exitCode=null, signal=SIGTERM)
+[smoke] Confirmed port 50953 is free. No dangling listener.
+-----------------------------------------------------------------
+[PASS] Compiled process smoke test completed successfully.
+=================================================================
+
+=================================================================
+ProcureFlow Bootstrap Failure Negative Drill
+=================================================================
+[drill] Testing bootstrap failure with PORT="invalid_port_number"...
+[drill] Child exited with code: 1
+[drill] Confirmed non-zero exit (1) and visible error message without secret leakage.
+-----------------------------------------------------------------
+[PASS] Bootstrap failure drill passed.
+=================================================================

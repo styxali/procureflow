@@ -10,7 +10,11 @@ module.exports = {
           parser: {
             syntax: "typescript",
             dynamicImport: true,
-            decorators: false,
+            decorators: true,
+          },
+          transform: {
+            legacyDecorator: true,
+            decoratorMetadata: true,
           },
         },
       },
@@ -21,6 +25,12 @@ module.exports = {
   },
   coverageProvider: "v8",
   moduleFileExtensions: ["ts", "js", "json", "node"],
-  testMatch: ["**/*.spec.ts", "**/*.test.ts"],
-  collectCoverageFrom: ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/*.test.ts", "!src/**/*.d.ts"],
+  testMatch: ["**/*.spec.ts", "**/*.test.ts", "**/*.e2e-spec.ts"],
+  collectCoverageFrom: [
+    "src/**/*.ts",
+    "!src/**/*.spec.ts",
+    "!src/**/*.test.ts",
+    "!src/**/*.e2e-spec.ts",
+    "!src/**/*.d.ts",
+  ],
 };

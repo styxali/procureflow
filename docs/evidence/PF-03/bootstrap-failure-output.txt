@@ -1,0 +1,10 @@
+
+=================================================================
+ProcureFlow Bootstrap Failure Negative Drill
+=================================================================
+[drill] Testing bootstrap failure with PORT="invalid_port_number"...
+[drill] Child exited with code: 1
+[drill] Confirmed non-zero exit (1) and visible error message without secret leakage.
+-----------------------------------------------------------------
+[PASS] Bootstrap failure drill passed.
+=================================================================
