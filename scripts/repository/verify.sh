@@ -171,6 +171,37 @@ REQUIRED_FILES=(
   "docs/evidence/PF-08/review-findings.md"
   "docs/evidence/PF-08/finding-resolution.md"
   "docs/evidence/PF-08/limitations.md"
+  "packages/database/src/auth-transaction.ts"
+  "packages/database/src/auth-transaction.spec.ts"
+  "packages/database/prisma/migrations/20260921000000_add_users_memberships/migration.sql"
+  "apps/api/src/auth/auth.config.ts"
+  "apps/api/src/auth/authenticated-principal.ts"
+  "apps/api/src/auth/jwt.strategy.ts"
+  "apps/api/src/auth/jwt-auth.guard.ts"
+  "apps/api/src/auth/current-principal.decorator.ts"
+  "apps/api/src/auth/auth.module.ts"
+  "apps/api/src/tenancy/tenant-access.service.ts"
+  "apps/api/src/tenancy/tenancy.module.ts"
+  "apps/api/test/oidc-authentication.e2e-spec.ts"
+  "infra/keycloak/realm-procureflow.json"
+  "docs/adr/0009-use-oidc-identities-and-internal-memberships.md"
+  "docs/guides/local-oidc-authentication.md"
+  "docs/runbooks/oidc-authentication-failure.md"
+  "docs/evidence/PF-09/before.md"
+  "docs/evidence/PF-09/issue.md"
+  "docs/evidence/PF-09/red.md"
+  "docs/evidence/PF-09/implementation-notes.md"
+  "docs/evidence/PF-09/migration-review.md"
+  "docs/evidence/PF-09/oidc-proof.md"
+  "docs/evidence/PF-09/identity-proof.md"
+  "docs/evidence/PF-09/membership-proof.md"
+  "docs/evidence/PF-09/atomicity-proof.md"
+  "docs/evidence/PF-09/tenant-resolution-proof.md"
+  "docs/evidence/PF-09/pool-context-proof.md"
+  "docs/evidence/PF-09/test-results.md"
+  "docs/evidence/PF-09/review-findings.md"
+  "docs/evidence/PF-09/finding-resolution.md"
+  "docs/evidence/PF-09/limitations.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -1275,7 +1306,153 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 12. Final Decision
+# 12. PF-09 OIDC Authentication, Identity, Memberships and Tenant Resolution
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 12. Verifying PF-09 OIDC authentication, identity, and tenancy invariants..."
+
+python3 - << 'EOF'
+import os
+import sys
+
+repo_root = os.getcwd()
+errors = []
+
+# 1. Exact Keycloak image pin in docker-compose.yml
+compose_path = os.path.join(repo_root, "docker-compose.yml")
+if os.path.exists(compose_path):
+    with open(compose_path, "r", encoding="utf-8") as f:
+        compose_content = f.read()
+    if "quay.io/keycloak/keycloak:26.7.4" not in compose_content:
+        errors.append("docker-compose.yml must pin exact Keycloak image: quay.io/keycloak/keycloak:26.7.4")
+else:
+    errors.append("docker-compose.yml is missing")
+
+# 2. Deterministic Realm Import
+realm_path = os.path.join(repo_root, "infra/keycloak/realm-procureflow.json")
+if os.path.exists(realm_path):
+    with open(realm_path, "r", encoding="utf-8") as f:
+        realm_content = f.read()
+    if '"realm": "procureflow"' not in realm_content:
+        errors.append("realm-procureflow.json must define realm: procureflow")
+    if "procureflow-api" not in realm_content:
+        errors.append("realm-procureflow.json must define client: procureflow-api")
+else:
+    errors.append("infra/keycloak/realm-procureflow.json is missing")
+
+# 3. Prisma Schema Invariants for User and OrganizationMembership
+schema_path = os.path.join(repo_root, "packages/database/prisma/schema.prisma")
+if os.path.exists(schema_path):
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema_content = f.read()
+
+    if "model User" not in schema_content:
+        errors.append("schema.prisma must declare model User")
+    if "model OrganizationMembership" not in schema_content:
+        errors.append("schema.prisma must declare model OrganizationMembership")
+    if "enum OrganizationRole" not in schema_content:
+        errors.append("schema.prisma must declare enum OrganizationRole")
+
+    # Uniqueness constraints
+    if "@@unique([authIssuer, authSubject]" not in schema_content:
+        errors.append("User model must define @@unique([authIssuer, authSubject])")
+    if "@@unique([organizationId, userId]" not in schema_content:
+        errors.append("OrganizationMembership model must define @@unique([organizationId, userId])")
+
+    # Native uuidv7 and no @updatedAt on new models
+    user_block = schema_content[schema_content.find("model User"):schema_content.find("model OrganizationMembership")]
+    membership_block = schema_content[schema_content.find("model OrganizationMembership"):]
+
+    if "@updatedAt" in user_block:
+        errors.append("model User must NOT use Prisma @updatedAt (database trigger authority)")
+    if "@updatedAt" in membership_block:
+        errors.append("model OrganizationMembership must NOT use Prisma @updatedAt (database trigger authority)")
+
+    if 'dbgenerated("uuidv7()")' not in user_block:
+        errors.append('model User must use dbgenerated("uuidv7()")')
+    if 'dbgenerated("uuidv7()")' not in membership_block:
+        errors.append('model OrganizationMembership must use dbgenerated("uuidv7()")')
+else:
+    errors.append("packages/database/prisma/schema.prisma is missing")
+
+# 4. Committed PF-09 Migration Invariants
+migration_path = os.path.join(repo_root, "packages/database/prisma/migrations/20260921000000_add_users_memberships/migration.sql")
+if os.path.exists(migration_path):
+    with open(migration_path, "r", encoding="utf-8") as f:
+        m_content = f.read()
+    if 'SET ROLE procureflow_owner;' not in m_content:
+        errors.append("PF-09 migration must execute with SET ROLE procureflow_owner")
+    if 'CREATE TABLE "users"' not in m_content:
+        errors.append("PF-09 migration must create users table")
+    if 'CREATE TABLE "organization_memberships"' not in m_content:
+        errors.append("PF-09 migration must create organization_memberships table")
+    if '"auth_issuer", "auth_subject"' not in m_content or 'CREATE UNIQUE INDEX' not in m_content:
+        errors.append("PF-09 migration must enforce UNIQUE (auth_issuer, auth_subject)")
+    if '"organization_id", "user_id"' not in m_content or 'CREATE UNIQUE INDEX' not in m_content:
+        errors.append("PF-09 migration must enforce UNIQUE (organization_id, user_id)")
+    if 'ENABLE ROW LEVEL SECURITY' not in m_content or 'FORCE ROW LEVEL SECURITY' not in m_content:
+        errors.append("PF-09 migration must enable and force RLS on users and memberships")
+    if 'ON DELETE RESTRICT' not in m_content:
+        errors.append("PF-09 migration must use ON DELETE RESTRICT for memberships FK")
+    if 'set_users_updated_at' not in m_content or 'set_organization_memberships_updated_at' not in m_content:
+        errors.append("PF-09 migration must configure database updated_at triggers")
+else:
+    errors.append("20260921000000_add_users_memberships/migration.sql is missing")
+
+# 5. Database Auth Transaction Helpers
+auth_tx_path = os.path.join(repo_root, "packages/database/src/auth-transaction.ts")
+if os.path.exists(auth_tx_path):
+    with open(auth_tx_path, "r", encoding="utf-8") as f:
+        tx_content = f.read()
+    if "runInAuthenticatedTransaction" not in tx_content:
+        errors.append("auth-transaction.ts must export runInAuthenticatedTransaction")
+    if "runInAuthorizedTenantTransaction" not in tx_content:
+        errors.append("auth-transaction.ts must export runInAuthorizedTenantTransaction")
+    if "OrganizationMembershipRequiredError" not in tx_content:
+        errors.append("auth-transaction.ts must export OrganizationMembershipRequiredError")
+    if "set_config" not in tx_content or "true" not in tx_content:
+        errors.append("auth-transaction.ts must use set_config with is_local = true")
+
+    # Verify membership before tenant context
+    membership_idx = tx_content.find("organizationMembership.findUnique")
+    tenant_setting_idx = tx_content.find("set_config('app.current_organization_id'")
+    if membership_idx == -1 or tenant_setting_idx == -1 or membership_idx > tenant_setting_idx:
+        errors.append("auth-transaction.ts must verify membership BEFORE setting app.current_organization_id")
+else:
+    errors.append("packages/database/src/auth-transaction.ts is missing")
+
+# 6. Absence of Supplier HTTP Endpoints
+api_src = os.path.join(repo_root, "apps/api/src")
+supplier_routes = []
+for root, dirs, files in os.walk(api_src):
+    for f in files:
+        if "supplier" in f.lower() and (f.endswith(".controller.ts") or f.endswith(".service.ts") or f.endswith(".module.ts")):
+            supplier_routes.append(os.path.join(root, f))
+if supplier_routes:
+    errors.append(f"PF-09 must not expose supplier HTTP controllers or services prior to PF-10: {supplier_routes}")
+
+# 7. ADR-0009 Integrity
+adr9_path = os.path.join(repo_root, "docs/adr/0009-use-oidc-identities-and-internal-memberships.md")
+if os.path.exists(adr9_path):
+    with open(adr9_path, "r", encoding="utf-8") as f:
+        adr9_content = f.read()
+    if "Ali (@styxali)" not in adr9_content:
+        errors.append("ADR-0009 must specify Decision owner: Ali (@styxali)")
+    if "**Status:** Accepted" not in adr9_content and "Status: Accepted" not in adr9_content:
+        errors.append("ADR-0009 must declare Status: Accepted")
+else:
+    errors.append("docs/adr/0009-use-oidc-identities-and-internal-memberships.md is missing")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] PF-09 OIDC authentication, identity, and tenancy invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 13. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

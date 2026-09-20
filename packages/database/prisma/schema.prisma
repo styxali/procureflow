@@ -8,12 +8,13 @@ generator client {
 }
 
 model Organization {
-  id        String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug      String     @unique @db.VarChar(63)
-  name      String     @db.VarChar(200)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
-  suppliers Supplier[]
+  id          String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String                   @unique @db.VarChar(63)
+  name        String                   @db.VarChar(200)
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
+  suppliers   Supplier[]
+  memberships OrganizationMembership[]
 
   @@map("organizations")
 }
@@ -30,4 +31,39 @@ model Supplier {
   @@unique([organizationId, code], map: "suppliers_organization_id_code_key")
   @@index([organizationId], map: "suppliers_organization_id_idx")
   @@map("suppliers")
+}
+
+model User {
+  id          String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  authIssuer  String                   @map("auth_issuer") @db.VarChar(500)
+  authSubject String                   @map("auth_subject") @db.VarChar(255)
+  email       String?                  @db.VarChar(255)
+  displayName String?                  @map("display_name") @db.VarChar(200)
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
+  memberships OrganizationMembership[]
+
+  @@unique([authIssuer, authSubject], map: "users_auth_issuer_auth_subject_key")
+  @@map("users")
+}
+
+enum OrganizationRole {
+  OWNER
+  MEMBER
+}
+
+model OrganizationMembership {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  role           OrganizationRole
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([organizationId, userId], map: "organization_memberships_organization_id_user_id_key")
+  @@index([userId], map: "organization_memberships_user_id_idx")
+  @@index([organizationId], map: "organization_memberships_organization_id_idx")
+  @@map("organization_memberships")
 }

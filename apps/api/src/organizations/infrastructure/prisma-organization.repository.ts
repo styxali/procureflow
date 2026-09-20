@@ -5,10 +5,11 @@
 // ==============================================================================
 
 import { Injectable, Inject } from "@nestjs/common";
-import { Prisma, type PrismaClient } from "@procureflow/database";
+import { Prisma, type PrismaClient, runInAuthenticatedTransaction } from "@procureflow/database";
 import { DATABASE_CLIENT } from "../../database/database.tokens.js";
 import { Organization } from "../domain/organization.entity.js";
 import { OrganizationSlugConflictError } from "../domain/organization-slug-conflict.error.js";
+import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 import type {
   CreateOrganizationParams,
   OrganizationRepository,
@@ -22,25 +23,47 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   ) {}
 
   /**
-   * Attempts a single direct insert into the organizations table.
-   * Relies on PostgreSQL unique constraint atomicity; performs no pre-read or explicit transaction.
+   * Atomically provisions the creator User, inserts the organization, and establishes
+   * the creator's OWNER membership within a single PostgreSQL interactive transaction.
    */
-  async create(params: CreateOrganizationParams): Promise<Organization> {
+  async create(
+    params: CreateOrganizationParams,
+    principal: AuthenticatedPrincipal,
+  ): Promise<Organization> {
     try {
-      const record = await this.client.organization.create({
-        data: {
-          slug: params.slug,
-          name: params.name,
+      return await runInAuthenticatedTransaction(
+        this.client,
+        {
+          authIssuer: principal.authIssuer,
+          authSubject: principal.authSubject,
+          email: principal.email,
+          displayName: principal.displayName,
         },
-      });
+        async (tx, user) => {
+          const record = await tx.organization.create({
+            data: {
+              slug: params.slug,
+              name: params.name,
+            },
+          });
 
-      return new Organization({
-        id: record.id,
-        slug: record.slug,
-        name: record.name,
-        createdAt: record.createdAt,
-        updatedAt: record.updatedAt,
-      });
+          await tx.organizationMembership.create({
+            data: {
+              organizationId: record.id,
+              userId: user.id,
+              role: "OWNER",
+            },
+          });
+
+          return new Organization({
+            id: record.id,
+            slug: record.slug,
+            name: record.name,
+            createdAt: record.createdAt,
+            updatedAt: record.updatedAt,
+          });
+        },
+      );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         const meta = error.meta as

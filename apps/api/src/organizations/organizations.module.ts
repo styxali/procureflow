@@ -6,6 +6,7 @@
 
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../database/database.module.js";
+import { AuthModule } from "../auth/auth.module.js";
 import { CreateOrganizationService } from "./application/create-organization.service.js";
 import {
   ORGANIZATION_REPOSITORY,
@@ -15,7 +16,7 @@ import { PrismaOrganizationRepository } from "./infrastructure/prisma-organizati
 import { OrganizationsController } from "./presentation/organizations.controller.js";
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuthModule],
   controllers: [OrganizationsController],
   providers: [
     {
