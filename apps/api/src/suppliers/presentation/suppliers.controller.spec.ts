@@ -1,0 +1,240 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpStatus,
+  NotFoundException,
+} from "@nestjs/common";
+import { Test, TestingModule } from "@nestjs/testing";
+import { SuppliersController } from "./suppliers.controller.js";
+import { CreateSupplierService } from "../application/create-supplier.service.js";
+import { ListSuppliersService } from "../application/list-suppliers.service.js";
+import { Supplier } from "../domain/supplier.entity.js";
+import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
+import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
+import { encodeSupplierCursor } from "../infrastructure/supplier-cursor.codec.js";
+import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
+
+describe("SuppliersController", () => {
+  let controller: SuppliersController;
+  let mockCreateService: { execute: jest.Mock };
+  let mockListService: { execute: jest.Mock };
+
+  const mockPrincipal = new AuthenticatedPrincipal({
+    authIssuer: "https://auth.example.com",
+    authSubject: "user-123",
+  });
+
+  const orgId = "0191eb5a-3c22-7901-8fb5-03716d654321";
+
+  beforeEach(async () => {
+    mockCreateService = { execute: jest.fn() };
+    mockListService = { execute: jest.fn() };
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [SuppliersController],
+      providers: [
+        { provide: CreateSupplierService, useValue: mockCreateService },
+        { provide: ListSuppliersService, useValue: mockListService },
+      ],
+    }).compile();
+
+    controller = module.get<SuppliersController>(SuppliersController);
+  });
+
+  describe("create", () => {
+    it("successfully creates a supplier and returns explicit public response shape", async () => {
+      const now = new Date();
+      const mockSupplier = new Supplier({
+        id: "0191eb5a-3c22-7901-8fb5-03716d123456",
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Industrial",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      mockCreateService.execute.mockResolvedValue(mockSupplier);
+
+      const response = await controller.create(
+        orgId,
+        { code: "acme-industrial", name: "ACME Industrial" },
+        mockPrincipal,
+      );
+
+      expect(response).toEqual({
+        id: "0191eb5a-3c22-7901-8fb5-03716d123456",
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Industrial",
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+    });
+
+    it("translates SupplierCodeConflictError to HTTP 409 ConflictException", async () => {
+      mockCreateService.execute.mockRejectedValue(new SupplierCodeConflictError("acme-industrial"));
+
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+        ),
+      ).rejects.toThrow(
+        new ConflictException({
+          statusCode: HttpStatus.CONFLICT,
+          error: "Conflict",
+          message: "Supplier code already exists.",
+        }),
+      );
+    });
+
+    it("translates OrganizationAccessDeniedError to HTTP 404 NotFoundException", async () => {
+      mockCreateService.execute.mockRejectedValue(new OrganizationAccessDeniedError());
+
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+        ),
+      ).rejects.toThrow(
+        new NotFoundException({
+          statusCode: HttpStatus.NOT_FOUND,
+          error: "Not Found",
+          message: "Organization not found.",
+        }),
+      );
+    });
+
+    it("rethrows unexpected errors", async () => {
+      const error = new Error("Database network failure");
+      mockCreateService.execute.mockRejectedValue(error);
+
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+        ),
+      ).rejects.toThrow(error);
+    });
+  });
+
+  describe("list", () => {
+    it("successfully lists suppliers without cursor and returns nextCursor null", async () => {
+      const now = new Date();
+      const mockSupplier = new Supplier({
+        id: "0191eb5a-3c22-7901-8fb5-03716d123456",
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Industrial",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      mockListService.execute.mockResolvedValue({
+        items: [mockSupplier],
+        hasMore: false,
+        nextCursorCode: null,
+      });
+
+      const response = await controller.list(orgId, { limit: 20 }, mockPrincipal);
+
+      expect(response).toEqual({
+        items: [
+          {
+            id: "0191eb5a-3c22-7901-8fb5-03716d123456",
+            organizationId: orgId,
+            code: "acme-industrial",
+            name: "ACME Industrial",
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+          },
+        ],
+        pageInfo: {
+          nextCursor: null,
+        },
+      });
+    });
+
+    it("encodes nextCursor when nextCursorCode is returned", async () => {
+      const now = new Date();
+      const mockSupplier = new Supplier({
+        id: "0191eb5a-3c22-7901-8fb5-03716d123456",
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Industrial",
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      mockListService.execute.mockResolvedValue({
+        items: [mockSupplier],
+        hasMore: true,
+        nextCursorCode: "acme-industrial",
+      });
+
+      const response = await controller.list(orgId, { limit: 1 }, mockPrincipal);
+
+      expect(response.pageInfo.nextCursor).toBeDefined();
+      expect(typeof response.pageInfo.nextCursor).toBe("string");
+    });
+
+    it("decodes valid cursor and passes to list service", async () => {
+      const cursor = encodeSupplierCursor({
+        version: 1,
+        organizationId: orgId,
+        code: "acme-industrial",
+      });
+
+      mockListService.execute.mockResolvedValue({
+        items: [],
+        hasMore: false,
+        nextCursorCode: null,
+      });
+
+      await controller.list(orgId, { limit: 10, cursor }, mockPrincipal);
+
+      expect(mockListService.execute).toHaveBeenCalledWith(
+        {
+          organizationId: orgId,
+          limit: 10,
+          cursor: { code: "acme-industrial" },
+        },
+        mockPrincipal,
+      );
+    });
+
+    it("throws BadRequestException on malformed cursor", async () => {
+      await expect(
+        controller.list(orgId, { limit: 10, cursor: "malformed-cursor!" }, mockPrincipal),
+      ).rejects.toThrow(
+        new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          error: "Bad Request",
+          message: "Invalid supplier cursor.",
+        }),
+      );
+    });
+
+    it("translates OrganizationAccessDeniedError to HTTP 404 during listing", async () => {
+      mockListService.execute.mockRejectedValue(new OrganizationAccessDeniedError());
+
+      await expect(controller.list(orgId, { limit: 20 }, mockPrincipal)).rejects.toThrow(
+        new NotFoundException({
+          statusCode: HttpStatus.NOT_FOUND,
+          error: "Not Found",
+          message: "Organization not found.",
+        }),
+      );
+    });
+
+    it("rethrows unexpected errors during listing", async () => {
+      const error = new Error("Database read failure");
+      mockListService.execute.mockRejectedValue(error);
+
+      await expect(controller.list(orgId, { limit: 20 }, mockPrincipal)).rejects.toThrow(error);
+    });
+  });
+});

@@ -13,6 +13,7 @@ const mainJs = path.resolve(repoRoot, "apps/api/dist/main.js");
 
 const req = createRequire(path.resolve(repoRoot, "packages/database/package.json"));
 const { PostgreSqlContainer } = req("@testcontainers/postgresql");
+const { GenericContainer, Wait } = req("testcontainers");
 const { Client } = req("pg");
 
 const STARTUP_TIMEOUT_MS = 15000;
@@ -56,6 +57,124 @@ function postJson(url, data, timeoutMs = 2000) {
 
     postReq.write(payload);
     postReq.end();
+  });
+}
+
+function postForm(url, formParams, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const payload = new URLSearchParams(formParams).toString();
+    const parsedUrl = new URL(url);
+    const postReq = http.request(
+      parsedUrl,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Length": Buffer.byteLength(payload),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let responseData = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          responseData += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: responseData,
+          });
+        });
+      },
+    );
+
+    postReq.on("error", reject);
+    postReq.on("timeout", () => {
+      postReq.destroy();
+      reject(new Error(`HTTP POST request timed out after ${timeoutMs}ms`));
+    });
+
+    postReq.write(payload);
+    postReq.end();
+  });
+}
+
+function postJsonAuth(url, data, token, timeoutMs = 2000) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(data);
+    const parsedUrl = new URL(url);
+    const postReq = http.request(
+      parsedUrl,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+          Authorization: `Bearer ${token}`,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let responseData = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          responseData += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: responseData,
+          });
+        });
+      },
+    );
+
+    postReq.on("error", reject);
+    postReq.on("timeout", () => {
+      postReq.destroy();
+      reject(new Error(`HTTP POST request timed out after ${timeoutMs}ms`));
+    });
+
+    postReq.write(payload);
+    postReq.end();
+  });
+}
+
+function fetchJsonAuth(url, token, timeoutMs = 2000) {
+  return new Promise((resolve, reject) => {
+    const parsedUrl = new URL(url);
+    const req = http.get(
+      parsedUrl,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          data += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: data,
+          });
+        });
+      },
+    );
+
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error(`HTTP request timed out after ${timeoutMs}ms`));
+    });
   });
 }
 
@@ -215,6 +334,77 @@ export async function runHealthyProcessSmoke() {
   const postgresUri = `postgresql://procureflow_app:app_pass_123@${host}:${dbPort}/procureflow`;
   console.log("[smoke-healthy] PostgreSQL container and schema ready.");
 
+  console.log("[smoke-healthy] Starting local Keycloak container with realm import...");
+  const realmPath = path.resolve(repoRoot, "infra/keycloak/realm-procureflow.json");
+  let keycloakContainer = null;
+  let aliceAccessToken = "";
+  let keycloakPort = 0;
+
+  try {
+    keycloakContainer = await new GenericContainer("quay.io/keycloak/keycloak:26.7.4")
+      .withEnvironment({
+        KEYCLOAK_ADMIN: "admin",
+        KEYCLOAK_ADMIN_PASSWORD: "admin",
+        KC_HEALTH_ENABLED: "true",
+        KC_HTTP_ENABLED: "true",
+        KC_HOSTNAME_STRICT: "false",
+        KC_PROXY_HEADERS: "xforwarded",
+      })
+      .withCommand(["start-dev", "--import-realm"])
+      .withBindMounts([
+        {
+          source: realmPath,
+          target: "/opt/keycloak/data/import/realm-procureflow.json",
+          mode: "ro",
+        },
+      ])
+      .withExposedPorts(8080)
+      .withWaitStrategy(
+        Wait.forHttp("/realms/procureflow/.well-known/openid-configuration", 8080).forStatusCode(
+          200,
+        ),
+      )
+      .withStartupTimeout(120000)
+      .start();
+
+    keycloakPort = keycloakContainer.getMappedPort(8080);
+    console.log(`[smoke-healthy] Keycloak container ready on port ${keycloakPort}.`);
+
+    // Verify OIDC discovery endpoint is reachable
+    const discoveryUrl = `http://127.0.0.1:${keycloakPort}/realms/procureflow/.well-known/openid-configuration`;
+    console.log("[smoke-healthy] Verifying Keycloak OIDC discovery endpoint...");
+    const discoveryRes = await fetchJson(discoveryUrl, 5000);
+    if (discoveryRes.statusCode !== 200) {
+      throw new Error(
+        `Keycloak OIDC discovery endpoint failed with status ${discoveryRes.statusCode}`,
+      );
+    }
+    console.log("[smoke-healthy] Keycloak OIDC discovery and JWKS are reachable.");
+
+    // Obtain Alice access token from Keycloak
+    console.log("[smoke-healthy] Obtaining access token for Alice from Keycloak...");
+    const tokenUrl = `http://127.0.0.1:${keycloakPort}/realms/procureflow/protocol/openid-connect/token`;
+    const tokenRes = await postForm(tokenUrl, {
+      client_id: "procureflow-api",
+      grant_type: "password",
+      username: "alice",
+      password: "alice_dev_pass_123",
+    });
+    if (tokenRes.statusCode !== 200) {
+      throw new Error(
+        `Failed to obtain access token from Keycloak: ${tokenRes.statusCode} ${tokenRes.body}`,
+      );
+    }
+    const tokenData = JSON.parse(tokenRes.body);
+    aliceAccessToken = tokenData.access_token;
+    console.log("[smoke-healthy] Obtained valid access token for Alice from Keycloak.");
+  } catch (err) {
+    if (keycloakContainer) {
+      await keycloakContainer.stop();
+    }
+    throw err;
+  }
+
   const port = await getEphemeralPort();
   console.log(`[smoke-healthy] Selected ephemeral port: ${port}`);
 
@@ -243,6 +433,9 @@ export async function runHealthyProcessSmoke() {
         PORT: String(port),
         HOST: "127.0.0.1",
         DATABASE_URL: postgresUri,
+        OIDC_ISSUER: `http://127.0.0.1:${keycloakPort}/realms/procureflow`,
+        OIDC_AUDIENCE: "procureflow-api",
+        OIDC_JWKS_URL: `http://127.0.0.1:${keycloakPort}/realms/procureflow/protocol/openid-connect/certs`,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -336,6 +529,102 @@ export async function runHealthyProcessSmoke() {
       "[smoke-healthy] Verified unauthenticated POST /v1/organizations correctly rejected with 401.",
     );
 
+    console.log(
+      "[smoke-healthy] Testing POST /v1/organizations/:id/suppliers without bearer token (must return 401)...",
+    );
+    const unauthSupplierRes = await postJson(
+      `http://127.0.0.1:${port}/v1/organizations/0191eb5a-3c22-7901-8fb5-03716d123456/suppliers`,
+      { code: "acme-industrial", name: "ACME Industrial" },
+    );
+    console.log(
+      `[smoke-healthy] POST /v1/.../suppliers unauthenticated status: ${unauthSupplierRes.statusCode}`,
+    );
+    if (unauthSupplierRes.statusCode !== 401) {
+      throw new Error(
+        `Expected HTTP 401 for unauthenticated Supplier POST, received: ${unauthSupplierRes.statusCode}`,
+      );
+    }
+    console.log(
+      "[smoke-healthy] Verified unauthenticated POST /v1/.../suppliers correctly rejected with 401.",
+    );
+
+    console.log("[smoke-healthy] Creating Organization with Alice's Keycloak token...");
+    const createOrgRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations`,
+      { name: "Acme Industrial Corp", slug: "smoke-acme-corp" },
+      aliceAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] POST /v1/organizations authenticated status: ${createOrgRes.statusCode}`,
+    );
+    if (createOrgRes.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for authenticated POST /v1/organizations, received: ${createOrgRes.statusCode} ${createOrgRes.body}`,
+      );
+    }
+    const createdOrg = JSON.parse(createOrgRes.body);
+    const orgId = createdOrg.id;
+    console.log(`[smoke-healthy] Authenticated Organization created successfully (id: ${orgId}).`);
+
+    console.log("[smoke-healthy] Creating Supplier with Alice's Keycloak token...");
+    const createSupplierRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      { code: "acme-industrial", name: "ACME Industrial" },
+      aliceAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] POST /v1/organizations/:id/suppliers status: ${createSupplierRes.statusCode}`,
+    );
+    if (createSupplierRes.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for authenticated Supplier POST, received: ${createSupplierRes.statusCode} ${createSupplierRes.body}`,
+      );
+    }
+    const createdSupplier = JSON.parse(createSupplierRes.body);
+    if (createdSupplier.code !== "acme-industrial" || createdSupplier.organizationId !== orgId) {
+      throw new Error(`Unexpected created supplier response: ${createSupplierRes.body}`);
+    }
+    console.log("[smoke-healthy] Authenticated Supplier created successfully (201).");
+
+    console.log(
+      "[smoke-healthy] Querying GET /v1/organizations/:id/suppliers with Alice's Keycloak token...",
+    );
+    const listSuppliersRes = await fetchJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      aliceAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] GET /v1/organizations/:id/suppliers status: ${listSuppliersRes.statusCode}`,
+    );
+    if (listSuppliersRes.statusCode !== 200) {
+      throw new Error(
+        `Expected HTTP 200 for Supplier GET, received: ${listSuppliersRes.statusCode} ${listSuppliersRes.body}`,
+      );
+    }
+    const listData = JSON.parse(listSuppliersRes.body);
+    if (!listData.items || !listData.items.some((item) => item.code === "acme-industrial")) {
+      throw new Error(`Supplier GET does not contain created supplier: ${listSuppliersRes.body}`);
+    }
+    console.log("[smoke-healthy] Authenticated Supplier GET verified successfully (200).");
+
+    console.log(
+      "[smoke-healthy] Testing duplicate Supplier creation (must return 409 Conflict)...",
+    );
+    const duplicateRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      { code: "acme-industrial", name: "Duplicate ACME" },
+      aliceAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] Duplicate Supplier POST status (expecting 409): ${duplicateRes.statusCode}`,
+    );
+    if (duplicateRes.statusCode !== 409) {
+      throw new Error(
+        `Expected HTTP 409 for duplicate Supplier, received: ${duplicateRes.statusCode} ${duplicateRes.body}`,
+      );
+    }
+    console.log("[smoke-healthy] Duplicate Supplier correctly rejected with 409 Conflict.");
+
     console.log("[smoke-healthy] Testing version-neutral health and unversioned routes...");
     const liveHealthRes = await fetchJson(`http://127.0.0.1:${port}/health/live`, 2000);
     if (liveHealthRes.statusCode !== 200) {
@@ -397,6 +686,10 @@ export async function runHealthyProcessSmoke() {
   } finally {
     process.removeListener("exit", cleanup);
     cleanup();
+    if (keycloakContainer) {
+      console.log("[smoke-healthy] Stopping Keycloak container...");
+      await keycloakContainer.stop();
+    }
     console.log("[smoke-healthy] Stopping PostgreSQL container...");
     await container.stop();
   }
