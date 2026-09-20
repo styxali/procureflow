@@ -26,8 +26,12 @@ This document details the resolutions applied to each finding identified during 
 - **Fix:** Implemented strict error suppression in `DatabaseHealthIndicator.isHealthy()`. Handled exceptions by throwing `HealthCheckError` with a fixed, static payload `{ database: { status: "down", message: "Database ping failed" } }`.
 - **Proof:** Automated assertions in `apps/api/test/database-readiness.e2e-spec.ts` and `scripts/api/smoke-compiled.mjs` explicitly assert that passwords, ports, hosts, SQL queries, and error strings (`ECONNREFUSED`, `password authentication failed`) never appear in response payloads.
 
+### 6. PF06-REV-006: Hosted Quick Failure (Run 35510276248) Resolution
+- **Fix:** Switched workspace package type exports in `packages/database/package.json` and `packages/config/package.json` to source declarations (`"types": "./src/index.ts"`). Added `moduleNameMapper` in `apps/api/jest.config.cjs` to resolve `@procureflow/*` packages to source during test runs prior to build.
+- **Proof:** Cleared all `dist/` directories and verified `pnpm ci:quick`, `pnpm ci:deep`, and `pnpm check` on supported Node v24.18.0. All 18 suites (78 tests) pass with 100% coverage, ESLint reports 0 errors and 0 warnings, and compiled smoke tests succeed cleanly.
+
 ---
 
 ## Status Summary
 
-All 5 findings are fully resolved with deterministic automated proofs. Zero open issues remain.
+All 6 findings are fully resolved with deterministic automated proofs. Zero open issues remain.

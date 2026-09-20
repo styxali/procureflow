@@ -84,3 +84,25 @@ Ran all test suites.
 ```
 
 No open handles or lingering timers were detected; processes exited cleanly.
+
+---
+
+## 4. Clean-State Node 24.18.x Verification (Post Hosted Run 35510276248)
+
+Following the resolution of the fresh-checkout workspace type resolution issue observed in hosted run 35510276248, all `dist/` directories were removed and full verification was re-executed under supported Node v24.18.0:
+
+```bash
+# Node runtime confirmation
+$ node -v
+v24.18.0
+
+# Clean build outputs
+$ rm -rf packages/*/dist apps/*/dist
+
+# Full verification gates
+$ pnpm check
+[PASS] pnpm ci:quick (repo:check, format:check, db:generate, eslint ., tsc --build --noEmit)
+[PASS] pnpm ci:deep (db:generate, test:coverage [18 suites / 78 tests passing], build, smoke-compiled, db:budget:check)
+```
+
+All gates exited with code 0 without requiring prior production build artifacts.

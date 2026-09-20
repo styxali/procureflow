@@ -13,6 +13,7 @@ This document records the findings identified during the engineering review of P
 | PF06-REV-003 | Unused parameter and untyped `jest.requireActual` violated strict linting rules | MEDIUM | RESOLVED |
 | PF06-REV-004 | Unused stream buffers in `scripts/api/smoke-compiled.mjs` flagged by ESLint | LOW | RESOLVED |
 | PF06-REV-005 | Health error payload risk of leaking database credentials, ports, or raw SQL | HIGH | RESOLVED |
+| PF06-REV-006 | Hosted run 35510276248 Quick failure due to dist-dependent workspace type resolution | HIGH | RESOLVED |
 
 ---
 
@@ -42,3 +43,9 @@ This document records the findings identified during the engineering review of P
 - **Severity:** HIGH
 - **Description:** If `DatabaseHealthIndicator` propagated raw database errors, PostgreSQL connection strings, hostnames, ports, passwords, or SQL queries would be returned to unauthenticated clients querying `/health/ready`.
 - **Resolution:** Designed `DatabaseHealthIndicator` to catch all exceptions and return exclusively static, sanitized status payloads (`{ database: { status: "down", message: "Database ping failed" } }`). Verified via unit and integration tests asserting zero secret leakage.
+
+### PF06-REV-006: Hosted Quick Failure (Run 35510276248) Due to Dist-Dependent Workspace Type Resolution
+- **Severity:** HIGH
+- **Description:** GitHub-hosted manual Full run 35510276248 stopped during Quick Validation ESLint with annotations on `apps/api/src/database/database.service.spec.ts` (e.g., `Unsafe member access .mockReturnValue on a type that cannot be resolved`, `Unsafe assignment of an error typed value`). In fresh checkouts, `ci:quick` runs before packages are built. Because `packages/database/package.json` declared `"types": "./dist/index.d.ts"`, TypeScript project service treated `@procureflow/database` as an unresolved error type in the absence of built `dist/` artifacts.
+- **Why Local Missed It:** Local validation executed in a state where `packages/database/dist` had already been generated from prior builds, masking the missing fresh-checkout development type resolution.
+- **Resolution:** Updated workspace package exports in `packages/database/package.json` and `packages/config/package.json` to declare `"types": "./src/index.ts"`, enabling direct TypeScript source resolution during development, linting, and typechecking without requiring pre-build artifacts. Updated `apps/api/jest.config.cjs` with `moduleNameMapper` to map workspace packages to source. Verified clean pass on supported Node v24.18.0 from a clean state without `dist/` directories.
