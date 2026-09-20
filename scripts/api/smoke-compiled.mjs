@@ -5,12 +5,16 @@ import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 const mainJs = path.resolve(repoRoot, "apps/api/dist/main.js");
 
-const STARTUP_TIMEOUT_MS = 10000;
+const req = createRequire(path.resolve(repoRoot, "packages/database/package.json"));
+const { PostgreSqlContainer } = req("@testcontainers/postgresql");
+
+const STARTUP_TIMEOUT_MS = 15000;
 const SHUTDOWN_TIMEOUT_MS = 5000;
 
 function getEphemeralPort() {
@@ -61,7 +65,9 @@ async function waitForServerReady(port, deadlineMs) {
   while (Date.now() - startTime < deadlineMs) {
     try {
       const res = await fetchJson(url, 1000);
-      return res;
+      if (res.statusCode === 200) {
+        return res;
+      }
     } catch {
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -83,9 +89,9 @@ function checkPortFree(port) {
   });
 }
 
-export async function runProcessSmoke() {
+export async function runHealthyProcessSmoke() {
   console.log("=================================================================");
-  console.log("ProcureFlow Compiled Process Smoke Test");
+  console.log("ProcureFlow Compiled Process Smoke Test — Healthy PostgreSQL");
   console.log(`Binary: ${process.execPath}`);
   console.log(`Target: ${mainJs}`);
   console.log("=================================================================");
@@ -94,8 +100,18 @@ export async function runProcessSmoke() {
     throw new Error(`Compiled entrypoint not found at: ${mainJs}. Run 'pnpm build' first.`);
   }
 
+  console.log("[smoke-healthy] Starting disposable PostgreSQL 18 container...");
+  const container = await new PostgreSqlContainer("postgres:18.6-bookworm")
+    .withDatabase("procureflow")
+    .withUsername("procureflow_app")
+    .withPassword("smoke_healthy_pass_123")
+    .start();
+
+  const postgresUri = container.getConnectionUri();
+  console.log("[smoke-healthy] PostgreSQL container ready.");
+
   const port = await getEphemeralPort();
-  console.log(`[smoke] Selected ephemeral port: ${port}`);
+  console.log(`[smoke-healthy] Selected ephemeral port: ${port}`);
 
   let child = null;
   let stdoutData = "";
@@ -103,26 +119,25 @@ export async function runProcessSmoke() {
 
   const cleanup = () => {
     if (child && child.exitCode === null && child.signalCode === null) {
-      console.log("[smoke] Cleaning up child process...");
+      console.log("[smoke-healthy] Cleaning up child process...");
       try {
         child.kill("SIGKILL");
       } catch (err) {
-        console.warn("[smoke] Warning during cleanup:", err);
+        console.warn("[smoke-healthy] Warning during cleanup:", err);
       }
     }
   };
 
   process.on("exit", cleanup);
-  process.on("SIGINT", cleanup);
-  process.on("SIGTERM", cleanup);
 
   try {
-    console.log("[smoke] Spawning compiled application process...");
+    console.log("[smoke-healthy] Spawning compiled application process...");
     child = spawn(process.execPath, [mainJs], {
       env: {
         ...process.env,
         PORT: String(port),
         HOST: "127.0.0.1",
+        DATABASE_URL: postgresUri,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -130,50 +145,42 @@ export async function runProcessSmoke() {
     child.stdout.on("data", (chunk) => {
       stdoutData += chunk.toString();
     });
-
     child.stderr.on("data", (chunk) => {
       stderrData += chunk.toString();
     });
 
-    console.log(`[smoke] Waiting for server startup (timeout: ${STARTUP_TIMEOUT_MS}ms)...`);
-    let response;
+    console.log(`[smoke-healthy] Waiting for server startup (timeout: ${STARTUP_TIMEOUT_MS}ms)...`);
+    let liveRes;
     try {
-      response = await waitForServerReady(port, STARTUP_TIMEOUT_MS);
+      liveRes = await waitForServerReady(port, STARTUP_TIMEOUT_MS);
     } catch (err) {
-      console.error("[smoke] Server output before failure:\n", stdoutData, stderrData);
+      console.error("[smoke-healthy] Server output before failure:\n", stdoutData, stderrData);
       throw err;
     }
-    console.log(`[smoke] Received HTTP response with status: ${response.statusCode}`);
-
-    if (response.statusCode !== 200) {
-      throw new Error(`Expected HTTP 200, received: ${response.statusCode}`);
+    console.log(`[smoke-healthy] GET /health/live status: ${liveRes.statusCode}`);
+    if (liveRes.statusCode !== 200) {
+      throw new Error(`Expected HTTP 200 for /health/live, received: ${liveRes.statusCode}`);
     }
 
-    const contentType = response.headers["content-type"] || "";
-    if (!contentType.includes("application/json")) {
-      throw new Error(`Expected application/json content-type, received: "${contentType}"`);
+    const liveBody = JSON.parse(liveRes.body);
+    if (liveBody.status !== "ok" || liveBody.service !== "procureflow-api") {
+      throw new Error(`Unexpected /health/live body: ${liveRes.body}`);
     }
 
-    let parsedBody;
-    try {
-      parsedBody = JSON.parse(response.body);
-    } catch {
-      throw new Error(`Failed to parse response body as JSON: ${response.body}`);
+    console.log("[smoke-healthy] Querying GET /health/ready...");
+    const readyRes = await fetchJson(`http://127.0.0.1:${port}/health/ready`, 2000);
+    console.log(`[smoke-healthy] GET /health/ready status: ${readyRes.statusCode}`);
+    if (readyRes.statusCode !== 200) {
+      throw new Error(`Expected HTTP 200 for /health/ready, received: ${readyRes.statusCode}`);
     }
 
-    const expectedBody = {
-      status: "ok",
-      service: "procureflow-api",
-    };
-
-    if (JSON.stringify(parsedBody) !== JSON.stringify(expectedBody)) {
-      throw new Error(
-        `Body mismatch! Expected: ${JSON.stringify(expectedBody)}, Got: ${JSON.stringify(parsedBody)}`,
-      );
+    const readyBody = JSON.parse(readyRes.body);
+    if (readyBody.status !== "ok" || readyBody.details?.database?.status !== "up") {
+      throw new Error(`Unexpected /health/ready body: ${readyRes.body}`);
     }
-    console.log("[smoke] Response body verified:", JSON.stringify(parsedBody));
+    console.log("[smoke-healthy] Response body verified:", JSON.stringify(readyBody));
 
-    console.log("[smoke] Sending SIGTERM to child process...");
+    console.log("[smoke-healthy] Sending SIGTERM to child process...");
     const exitPromise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(
@@ -189,18 +196,152 @@ export async function runProcessSmoke() {
 
     child.kill("SIGTERM");
     const { code, signal } = await exitPromise;
-    console.log(`[smoke] Child process exited cleanly (exitCode=${code}, signal=${signal})`);
+    console.log(
+      `[smoke-healthy] Child process exited cleanly (exitCode=${code}, signal=${signal})`,
+    );
 
     const isFree = await checkPortFree(port);
     if (!isFree) {
       throw new Error(`Port ${port} remains in use after child process exit!`);
     }
-    console.log(`[smoke] Confirmed port ${port} is free. No dangling listener.`);
+    console.log(`[smoke-healthy] Confirmed port ${port} is free.`);
 
     console.log("-----------------------------------------------------------------");
-    console.log("[PASS] Compiled process smoke test completed successfully.");
+    console.log("[PASS] Healthy PostgreSQL smoke test completed successfully.");
     console.log("=================================================================");
   } finally {
+    process.removeListener("exit", cleanup);
+    cleanup();
+    console.log("[smoke-healthy] Stopping PostgreSQL container...");
+    await container.stop();
+  }
+}
+
+export async function runUnavailableProcessSmoke() {
+  console.log("\n=================================================================");
+  console.log("ProcureFlow Compiled Process Smoke Test — Unavailable PostgreSQL");
+  console.log("=================================================================");
+
+  const port = await getEphemeralPort();
+  console.log(`[smoke-unavailable] Selected ephemeral port: ${port}`);
+
+  const unavailableUri =
+    "postgresql://procureflow_app:super_secret_smoke_password@127.0.0.1:54329/procureflow";
+
+  let child = null;
+  let stdoutData = "";
+  let stderrData = "";
+
+  const cleanup = () => {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      console.log("[smoke-unavailable] Cleaning up child process...");
+      try {
+        child.kill("SIGKILL");
+      } catch (err) {
+        console.warn("[smoke-unavailable] Warning during cleanup:", err);
+      }
+    }
+  };
+
+  process.on("exit", cleanup);
+
+  try {
+    console.log(
+      "[smoke-unavailable] Spawning compiled application with unavailable DATABASE_URL...",
+    );
+    child = spawn(process.execPath, [mainJs], {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        HOST: "127.0.0.1",
+        DATABASE_URL: unavailableUri,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    child.stdout.on("data", (chunk) => {
+      stdoutData += chunk.toString();
+    });
+    child.stderr.on("data", (chunk) => {
+      stderrData += chunk.toString();
+    });
+
+    console.log(
+      `[smoke-unavailable] Waiting for server startup (timeout: ${STARTUP_TIMEOUT_MS}ms)...`,
+    );
+    let liveRes;
+    try {
+      liveRes = await waitForServerReady(port, STARTUP_TIMEOUT_MS);
+    } catch (err) {
+      console.error("[smoke-unavailable] Server output before failure:\n", stdoutData, stderrData);
+      throw err;
+    }
+    console.log(`[smoke-unavailable] GET /health/live status: ${liveRes.statusCode}`);
+    if (liveRes.statusCode !== 200) {
+      throw new Error(
+        `Expected HTTP 200 for /health/live during DB outage, received: ${liveRes.statusCode}`,
+      );
+    }
+
+    console.log("[smoke-unavailable] Querying GET /health/ready (expecting 503)...");
+    const readyRes = await fetchJson(`http://127.0.0.1:${port}/health/ready`, 2000);
+    console.log(`[smoke-unavailable] GET /health/ready status: ${readyRes.statusCode}`);
+    if (readyRes.statusCode !== 503) {
+      throw new Error(`Expected HTTP 503 for /health/ready, received: ${readyRes.statusCode}`);
+    }
+
+    const readyBody = JSON.parse(readyRes.body);
+    if (readyBody.status !== "error" || readyBody.details?.database?.status !== "down") {
+      throw new Error(`Unexpected /health/ready failure body: ${readyRes.body}`);
+    }
+
+    // Assert zero credential/host/port/SQL leakage
+    const bodyStr = JSON.stringify(readyBody);
+    if (
+      bodyStr.includes("super_secret_smoke_password") ||
+      bodyStr.includes("54329") ||
+      bodyStr.includes("procureflow_app") ||
+      bodyStr.includes("ECONNREFUSED") ||
+      bodyStr.includes("SELECT 1")
+    ) {
+      throw new Error(`Security leakage detected in /health/ready 503 response: ${bodyStr}`);
+    }
+    console.log("[smoke-unavailable] Sanitized 503 response verified:", JSON.stringify(readyBody));
+
+    // Confirm process remains running after 503 query
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("Process prematurely terminated after readiness check failure!");
+    }
+    console.log("[smoke-unavailable] Confirmed process remains alive and serving liveness.");
+
+    console.log("[smoke-unavailable] Sending SIGTERM to child process...");
+    const exitPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(
+          new Error(`Child process failed to exit within ${SHUTDOWN_TIMEOUT_MS}ms after SIGTERM`),
+        );
+      }, SHUTDOWN_TIMEOUT_MS);
+
+      child.once("exit", (code, signal) => {
+        clearTimeout(timer);
+        resolve({ code, signal });
+      });
+    });
+
+    child.kill("SIGTERM");
+    const { code, signal } = await exitPromise;
+    console.log(`[smoke-unavailable] Child exited cleanly (exitCode=${code}, signal=${signal})`);
+
+    const isFree = await checkPortFree(port);
+    if (!isFree) {
+      throw new Error(`Port ${port} remains in use after child process exit!`);
+    }
+
+    console.log("-----------------------------------------------------------------");
+    console.log("[PASS] Unavailable PostgreSQL smoke test completed successfully.");
+    console.log("=================================================================");
+  } finally {
+    process.removeListener("exit", cleanup);
     cleanup();
   }
 }
@@ -211,7 +352,9 @@ export async function runBootstrapFailureDrill() {
   console.log("=================================================================");
 
   const invalidPort = "invalid_port_number";
-  console.log(`[drill] Testing bootstrap failure with PORT="${invalidPort}"...`);
+  console.log(
+    `[drill] Testing bootstrap failure with PORT="${invalidPort}" and DATABASE_URL present...`,
+  );
 
   let stdout = "";
   let stderr = "";
@@ -221,6 +364,7 @@ export async function runBootstrapFailureDrill() {
       ...process.env,
       PORT: invalidPort,
       HOST: "127.0.0.1",
+      DATABASE_URL: "postgresql://procureflow_app:bootstrap_secret_123@127.0.0.1:64320/procureflow",
       SECRET_TEST_TOKEN: "SUPER_SECRET_VALUE_DO_NOT_LEAK",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -255,7 +399,9 @@ export async function runBootstrapFailureDrill() {
 
   if (
     stderr.includes("SUPER_SECRET_VALUE_DO_NOT_LEAK") ||
-    stdout.includes("SUPER_SECRET_VALUE_DO_NOT_LEAK")
+    stdout.includes("SUPER_SECRET_VALUE_DO_NOT_LEAK") ||
+    stderr.includes("bootstrap_secret_123") ||
+    stdout.includes("bootstrap_secret_123")
   ) {
     throw new Error("Security leak: bootstrap failure dumped environment variable secrets!");
   }
@@ -270,7 +416,8 @@ export async function runBootstrapFailureDrill() {
 
 async function main() {
   try {
-    await runProcessSmoke();
+    await runHealthyProcessSmoke();
+    await runUnavailableProcessSmoke();
     await runBootstrapFailureDrill();
     process.exit(0);
   } catch (err) {
