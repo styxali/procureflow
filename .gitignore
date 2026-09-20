@@ -33,3 +33,4 @@ infra/pgbouncer/userlist.txt
 # Operating systems
 .DS_Store
 Thumbs.db
+.repo-audit/
