@@ -3,7 +3,7 @@
 Captured: Sat Sep 19 19:15:00 +01 2026
 
 ## 1. Remote CI Proof Status
-* **Remote Hosted Proof is Pending:** Remote GitHub-hosted execution has NOT occurred yet. The implementation is complete locally and verified via `act` dry-run simulation, but actual execution on GitHub-hosted runners will only occur once the human owner pushes commits, marks PR #8 ready for review, merges to `main`, and tests manual dispatches.
+* **Remote Hosted Proof is Pending:** Remote GitHub-hosted execution has NOT occurred yet. The implementation is complete locally and verified via `act` dry-run simulation, but actual execution on GitHub-hosted runners will only occur once the repository maintainer pushes commits, marks PR #8 ready for review, merges to `main`, and tests manual dispatches.
 * **No Premature CI Passing Claims:** Local command success (`pnpm ci:full`, `pnpm check`) must never be conflated with or reported as "GitHub Actions CI passed."
 
 ## 2. Local `act` Simulation Boundaries

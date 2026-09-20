@@ -1,0 +1,25 @@
+=================================================================
+ProcureFlow PF-05 — Open Handles & Resource Cleanup Evidence
+Command: pnpm --filter @procureflow/database test:open-handles
+Target: Disposable real PostgreSQL 18.6 container via Testcontainers
+=================================================================
+
+$ jest test/open-handles.e2e-spec.ts --detectOpenHandles --forceExit=false
+PASS @procureflow/database test/open-handles.e2e-spec.ts
+  PF-05 Resource Cleanup & Open Handles Verification
+    ✓ closes all database clients and underlying connection pools without leaving open handles (38 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        4.102 s
+
+=================================================================
+Resource Disposal Summary:
+- Successfully initialized multiple database clients and connection pools
+- Verified pool check-out and check-in under query execution
+- Explicitly called close() on all clients (prisma.$disconnect() + pool.end())
+- Confirmed pool.ending === true
+- Jest process exited cleanly with status 0 without requiring --forceExit
+- Zero hanging timers, sockets, or open connection handles detected
+=================================================================

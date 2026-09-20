@@ -10,7 +10,7 @@
 # - docs/adr/0001-adopt-trunk-based-development.md
 #
 # Invariants:
-# - Executed by the human maintainer (@styxali) using GitHub CLI (`gh`).
+# - Executed by the repository maintainer (@styxali) using GitHub CLI (`gh`).
 # - Idempotent and fail-fast.
 # - NEVER alters repository visibility.
 # - NEVER interacts with external cloud or runner infrastructure.

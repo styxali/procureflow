@@ -1,0 +1,34 @@
+=================================================================
+ProcureFlow PF-05 — Connection Pool Proof & Contract Verification
+=================================================================
+
+1. Architectural Hierarchy
+- Client Pool: node-postgres (pg.Pool) with max=10, min=0, connectionTimeoutMillis=3000ms
+- Connection Pooler: PgBouncer 1.25.2 in transaction mode (pool_mode = transaction)
+- Server Backend: PostgreSQL 18.6 with max_connections = 60
+
+2. Connection Budget Validation
+Command: pnpm --filter @procureflow/database budget:check
+Output:
+  assertConnectionBudgetValid() returned cleanly with exit code 0.
+
+Mathematical Invariant Proof:
+- PostgreSQL max_connections: 60
+- superuser_reserved_connections: 3
+- reserved_connections: 2
+- migratorAdminAllowance: 5
+- PgBouncer server pool ceiling: 15 (default_pool_size) + 5 (reserve_pool_size) = 20
+- Total allocated backend connections: 3 + 2 + 5 + 20 = 30
+- Operational safety margin: 60 - 30 = 30 connections available
+- appPoolMax (10) <= pgbouncerMaxClientConn (100) (Passed)
+- pgbouncerServerPoolCeiling (20) << pgbouncerMaxClientConn (100) (Passed)
+
+3. Prepared Statement Verification
+- PgBouncer: max_prepared_statements = 100
+- PrismaClient with @prisma/adapter-pg executes prepared queries through transaction pool without syntax or prepared statement mismatch errors.
+
+4. Bounded Queueing & Timeout Enforcement
+- Pool acquisition timeout: 3000ms
+- PgBouncer query wait timeout: 15s
+- Proved fail-closed error emission when connection pool is exhausted (test/pool-bounded-failure.e2e-spec.ts).
+=================================================================

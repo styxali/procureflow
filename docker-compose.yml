@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:18.6-bookworm
+    container_name: procureflow-postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:54320:5432"
+    environment:
+      POSTGRES_DB: procureflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: procureflow_dev_postgres_secret
+      PGDATA: /var/lib/postgresql/18/docker
+      PROCUREFLOW_MIGRATOR_PASSWORD: procureflow_migrator_pass
+      PROCUREFLOW_APP_PASSWORD: procureflow_app_pass
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./infra/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf -c hba_file=/etc/postgresql/pg_hba.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d procureflow -h 127.0.0.1 -p 5432"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  pgbouncer:
+    image: pgbouncer/pgbouncer:1.25.2
+    container_name: procureflow-pgbouncer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:64320:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./infra/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    entrypoint: ["/opt/pgbouncer/pgbouncer", "/etc/pgbouncer/pgbouncer.ini"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -d procureflow -U procureflow_app"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+volumes:
+  pgdata:

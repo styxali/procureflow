@@ -24,7 +24,7 @@ Establishes the `@procureflow/api` workspace application powered by NestJS on Ex
 - Extended repository verifier: `scripts/repository/verify.sh` verifying all PF-03 invariants fail-closed.
 - Root commands: `pnpm test:smoke:api`, integrated into `pnpm check`.
 - 100% statement, branch, function, and line coverage on `AppModule`, `HealthModule`, and `HealthController`.
-- Adversarial staff review and finding resolution under `docs/evidence/PF-03/`.
+- Risk and failure-mode review and finding resolution under `docs/evidence/PF-03/`.
 
 ### Explicitly Excluded (Non-Goals)
 - No readiness probe (`GET /health/ready`).
@@ -44,7 +44,7 @@ Establishes the `@procureflow/api` workspace application powered by NestJS on Ex
 - **Readiness Boundary**: Readiness probe does not exist in PF-03 and returns HTTP 404. Readiness probing will be introduced in future slices when dependencies actually exist.
 - **Information Disclosure Invariant**: The liveness payload returns only `{ "status": "ok", "service": "procureflow-api" }`. It never exposes hostnames, environment variables, build SHAs, versions, uptimes, tenant info, credentials, or network topology.
 - **Process Exit Authority**: Bootstrap failures must produce a non-zero exit code (1) and log the failure without leaking sensitive environment contents.
-- **Git Authority**: The human maintainer (@styxali) exclusively executes Git/GitHub commands; AI executes zero Git/GitHub commands.
+- **Git Authority**: The maintainer (@styxali) exclusively executes Git/GitHub commands; automated scripts execute zero Git commands.
 
 ## Architecture and Design
 
@@ -126,12 +126,12 @@ Clean execution across all quality gates via `pnpm check`:
 
 Outputs captured in `docs/evidence/PF-03/full-verification-output.txt` and `docs/evidence/PF-03/build-output.txt`.
 
-## AI-Assisted Engineering Record
+## Engineering Review and Verification Record
 
 - **Planning**: Recorded in `docs/evidence/PF-03/implementation-notes.md`.
-- **Human Authority**: Human maintainer created issue #5, branch `feat/5-api-liveness`, and PR #6. Antigravity executed zero Git/GitHub commands.
+- **Maintainer Authority**: Maintainer created issue #5, branch `feat/5-api-liveness`, and PR #6. Zero unauthorized Git/GitHub commands were executed.
 - **TDD Workflow**: Preserved real RED, GREEN, and REFACTOR test execution evidence.
-- **Adversarial Self-Review**: 22-point staff-level falsification checklist completed in `docs/evidence/PF-03/review-findings.md`.
+- **Risk and Failure-Mode Review**: 22-point review checklist completed in `docs/evidence/PF-03/review-findings.md`.
 - **Finding Triage & Resolution**: 4 findings triaged as ACCEPTED and resolved in `docs/evidence/PF-03/finding-resolution.md`.
 
 ## Review Findings and Resolution

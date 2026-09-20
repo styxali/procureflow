@@ -1,6 +1,6 @@
 # ProcureFlow PF-05 — PostgreSQL 18 Foundation, PgBouncer, Prisma, Reviewed Migrations, and Testcontainers
 
-## Complete issue-to-merge workflow for database authority, roles, pooling, MVCC/autovacuum/WAL baselines, migration ownership, disposable integration databases, constraint proof, CI, adversarial review, and evidence
+## Complete issue-to-merge workflow for database authority, roles, pooling, MVCC/autovacuum/WAL baselines, migration ownership, disposable integration databases, constraint proof, CI, risk and failure-mode review, and evidence
 
 **Project ID:** PF-05
 **Intended PR title:** `feat(database): establish PostgreSQL 18 foundation`
@@ -38,7 +38,7 @@ pnpm ci:deep
 pnpm ci:full
 pnpm act:*
 GitHub-hosted ubuntu-24.04
-human-owned Git/GitHub operations
+maintainer-owned Git/GitHub operations
 repository verifier
 ```
 
@@ -241,7 +241,7 @@ database operational inspection scripts
 Deep CI integration
 local act verification
 hosted manual Full verification
-adversarial review
+risk and failure-mode review
 evidence
 ```
 
@@ -1358,7 +1358,7 @@ why HA/PITR/restore remain separate proof
 
 ---
 
-# 45. Human issue contract
+# 45. Issue contract
 
 Issue title:
 
@@ -1397,9 +1397,9 @@ Never `Closes` because issue closure occurs after post-merge verification.
 
 ---
 
-# 47. Antigravity implementation authority
+# 47. Implementation authority boundaries
 
-Antigravity may:
+Automation may:
 
 ```text
 read/write repository files
@@ -1408,7 +1408,7 @@ perform version/image inspection
 capture evidence
 ```
 
-Antigravity may not:
+Automation must not:
 
 ```text
 git
@@ -1420,7 +1420,7 @@ close issues
 push
 ```
 
-Human owns Git/GitHub.
+Maintainer owns Git/GitHub.
 
 ---
 
@@ -1446,12 +1446,12 @@ N. add vacuum/WAL/pool diagnostics and bounded drills
 O. add migration-history guardrails
 P. extend ci:deep
 Q. run local + act verification
-R. adversarial review
+R. risk and failure-mode review
 S. resolve accepted findings
 T. capture evidence
 ```
 
-Do not fragment this into dozens of human approval stops.
+Execute as one coherent implementation pass without unnecessary review interruptions.
 
 ---
 
@@ -1670,9 +1670,9 @@ production HA/recovery/deployment not yet proven
 
 ---
 
-# 60. Adversarial review checklist
+# 60. Risk and failure-mode review checklist
 
-Before human remote gate, Antigravity must explicitly challenge:
+Before maintainer remote gate, review must explicitly challenge:
 
 ```text
 1. Is PostgreSQL really 18.6?
@@ -1739,7 +1739,7 @@ pnpm --filter @procureflow/database test:integration:open-handles
 pnpm --filter @procureflow/database build
 pnpm ci:full
 pnpm act:full
-git diff --check   # human only if Git command policy requires
+git diff --check   # pre-commit check executed by maintainer
 ```
 
 Exact script names may be reconciled to implementation as long as the contract remains.
@@ -1770,7 +1770,7 @@ Issue closes only after post-merge proof.
 
 # 63. Evidence hygiene
 
-Search for accidental secrets before final human gate.
+Search for accidental secrets before final release gate.
 
 Do not persist:
 

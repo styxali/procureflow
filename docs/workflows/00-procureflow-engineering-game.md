@@ -1,6 +1,6 @@
 # ProcureFlow Engineering Game
 
-## AI-Assisted Staff-Level Delivery Protocol
+## Senior Backend Delivery Protocol
 
 **Status:** Revised governing workflow before PF-01 implementation
 **Revision date:** 2026-09-19
@@ -28,7 +28,7 @@ The repository must make it easy for a recruiter, engineering manager, CTO, clie
 - evolve schemas safely;
 - package, secure, deploy, verify, and recover software;
 - use Git and GitHub as an engineering record rather than as file storage;
-- use AI as a constrained engineering collaborator rather than as an unchecked code generator.
+- use disciplined engineering workflows with explicit verification rather than unchecked assumptions.
 
 The governing principle is:
 
@@ -50,7 +50,7 @@ Organization / Tenant
     -> supplier commands
     -> durable supplier events
     -> supplier-directory projection
-    -> bounded AI-assisted supplier workflow
+    -> bounded AI-enabled supplier workflow
 ```
 
 The domain exists to exercise serious engineering boundaries. It is not intended to become a full procurement suite.
@@ -186,7 +186,7 @@ Redis must never become the authority for:
 - production adapter selected later
 - structured outputs
 - narrow tools
-- human authority for mutation
+- user approval for mutation
 - AI evaluations
 - latency / token / cost telemetry
 - prompt/tool security tests
@@ -378,19 +378,19 @@ Never fabricate:
 - CI execution;
 - test output;
 - deployment success;
-- independent reviewers.
+- external review approvals.
 
 Synthetic, local, cloud-test, and production evidence must be labeled honestly.
 
 ---
 
-# 7. Human and Antigravity Ownership Contract
+# 7. Repository Ownership and Execution Contract
 
-## Human owner
+## Maintainer
 
-The human owner controls repository history and final engineering authority.
+The maintainer controls repository history and final engineering authority.
 
-The human owner owns:
+The maintainer owns:
 
 - `git` commands;
 - `gh` commands;
@@ -402,27 +402,27 @@ The human owner owns:
 - PR creation/update/Ready transitions;
 - merge;
 - release decisions;
-- acceptance/rejection of AI findings;
+- acceptance/rejection of review findings;
 - scope decisions;
 - final technical claims.
 
-## Antigravity
+## Automation and Execution Boundaries
 
-Antigravity may, when explicitly instructed:
+Automation may, when explicitly invoked:
 
 - inspect approved repository files;
 - explain the current architecture;
-- produce a plan;
+- produce an implementation plan;
 - propose tests;
 - implement an approved bounded slice;
 - run approved non-Git verification commands;
 - analyze failures;
 - perform cross-verification;
-- perform an adversarial review;
+- perform a risk and failure-mode review;
 - apply only accepted findings;
 - report changed files and exact verification results.
 
-Antigravity must not:
+Automation must not:
 
 - execute `git`, `gh`, `hub`, or manipulate `.git` (including indirectly through scripts or tools);
 - create, delete, or rename branches;
@@ -435,11 +435,11 @@ Antigravity must not:
 - implement before a plan is approved when a plan-only gate is required;
 - fix rejected/deferred findings;
 - claim tests or evidence that were not actually executed;
-- replace ambiguous human decisions with assumptions.
+- replace ambiguous maintainer decisions with assumptions.
 
-The workflow is deliberately asymmetric:
+The workflow maintains strict boundaries:
 
-> AI proposes and implements bounded work. The human controls authority, history, scope, evidence, and merge.
+> Implementation occurs in bounded slices. The maintainer controls authority, history, scope, evidence, and merge.
 
 ---
 
@@ -610,9 +610,9 @@ Every slice specifies:
 
 Place exact commands at the exact lifecycle point rather than collecting Git commands at the end.
 
-## 8.18 Antigravity prompts
+## 8.18 Implementation guidance
 
-Include plan-only, implementation, verification, adversarial-review, and accepted-finding prompts as appropriate.
+Include plan-only, implementation, verification, risk-and-failure-mode-review, and accepted-finding guidance as appropriate.
 
 ## 8.19 Review and finding triage
 
@@ -652,20 +652,20 @@ understand current main
     -> capture starting evidence
     -> create first reviewable contract/test/ADR slice
     -> verify
-    -> human inspects diff
+    -> maintainer inspects diff
     -> commit
     -> push
     -> open Draft PR early
-    -> Antigravity plan-only pass
-    -> human approves/corrects plan
+    -> implementation plan pass
+    -> maintainer approves/corrects plan
     -> implementation slice
     -> focused tests
     -> cross-verification
-    -> human diff inspection
+    -> maintainer diff inspection
     -> commit + push
     -> repeat bounded slices
     -> full local verification
-    -> adversarial review
+    -> risk and failure-mode review
     -> finding triage
     -> accepted corrective slices
     -> regression + cross-verification
@@ -746,9 +746,9 @@ Why now:
 
 ---
 
-# 13. Antigravity Plan-Only Gate
+# 13. Implementation Plan Gate
 
-Before a non-trivial implementation slice, Antigravity receives a plan-only prompt.
+Before a non-trivial implementation slice, formulate an implementation plan.
 
 Canonical shape:
 
@@ -776,7 +776,7 @@ Then provide:
 7. Observability impact.
 8. Exact test plan.
 9. Migration/compatibility impact where relevant.
-10. Ambiguities requiring human decision.
+10. Ambiguities requiring maintainer decision.
 11. Explicitly deferred scope.
 
 Do not implement until the plan is approved.
@@ -786,9 +786,9 @@ The workflow file should customize this list for the PR rather than blindly copy
 
 ---
 
-# 14. Human Approval Gate
+# 14. Implementation-Plan Review Gate
 
-The human reviews the plan and explicitly decides:
+The maintainer reviews the plan and explicitly decides:
 
 ```text
 APPROVED AS WRITTEN
@@ -800,7 +800,7 @@ Ambiguities are resolved before implementation.
 
 Why now:
 
-> AI-generated plans are proposals, not authority. This is the architecture/scope checkpoint before code increases switching cost.
+> Implementation plans are proposals, not authority. This is the architecture/scope checkpoint before code increases switching cost.
 
 ---
 
@@ -895,7 +895,7 @@ test(concurrency): prove one winner under race
 feat(events): persist supplier-created outbox event
 test(failure): cover crash after commit before ack
 docs(runbook): document containment and recovery
-fix(scope): address adversarial review findings
+fix(scope): address review findings
 ```
 
 Before every commit:
@@ -916,7 +916,7 @@ Why:
 
 > The workflow teaches intentional staging, coherent history, reviewable change boundaries, and the difference between branch history and the final squash history.
 
-The human executes all Git commands.
+The repository maintainer executes all Git commands.
 
 ---
 
@@ -1426,16 +1426,16 @@ Do not couple domain/application code directly to Azure APIs merely because Azur
 
 ---
 
-# 25. Adversarial Review Gate
+# 25. Risk and Failure-Mode Review Gate
 
-After implementation and normal verification, Antigravity switches roles.
+After implementation and normal verification, conduct a comprehensive review pass.
 
-It must not edit files.
+The reviewer must not edit files.
 
 Canonical shape:
 
 ```text
-Review ProcureFlow PF-XX as a strict Staff-level backend, data-integrity,
+Review ProcureFlow PF-XX against backend, data-integrity,
 security, distributed-systems, observability, testing, and operability reviewer.
 
 Do not edit files.
@@ -1505,7 +1505,7 @@ No finding disappears silently.
 
 # 27. Corrective Slice Gate
 
-Antigravity may implement only accepted findings.
+Implement only accepted findings.
 
 Canonical shape:
 
@@ -1523,7 +1523,7 @@ For each accepted finding:
 - report changed files and exact results.
 ```
 
-The human then inspects, cross-verifies, stages, commits, and pushes intentionally.
+The maintainer then inspects, cross-verifies, stages, commits, and pushes intentionally.
 
 ---
 
@@ -1564,7 +1564,7 @@ A Draft PR becomes Ready only when:
 - acceptance criteria are satisfied;
 - expected tests pass;
 - required failure/negative evidence exists;
-- adversarial findings are triaged;
+- review findings are triaged;
 - accepted findings are fixed and reverified;
 - the complete diff has been inspected;
 - documentation/ADR/runbook changes are complete;
@@ -1919,9 +1919,9 @@ Use the stronger ProcureMesh Markdown workflows to improve:
 - explicit scope boundaries;
 - authority/invariants;
 - architecture contracts;
-- Antigravity plan-only gates;
+- implementation plan gates;
+- risk and failure-mode review;
 - bounded implementation prompts;
-- adversarial review;
 - finding triage;
 - evidence discipline;
 - cross-verification;
@@ -2015,9 +2015,9 @@ A PR is complete only when all applicable items are true.
 
 ## Implementation
 
-- [ ] Antigravity plan was approved where required.
+- [ ] Implementation plan was approved where required.
 - [ ] Work landed in bounded slices.
-- [ ] Human inspected every meaningful diff.
+- [ ] Maintainer inspected every meaningful diff.
 - [ ] Commits match documented boundaries.
 
 ## Verification
@@ -2032,7 +2032,7 @@ A PR is complete only when all applicable items are true.
 ## Review
 
 - [ ] Full PR self-review completed.
-- [ ] Antigravity adversarial review completed where required.
+- [ ] Risk and failure-mode review completed where required.
 - [ ] Findings triaged.
 - [ ] Accepted findings fixed and reverified.
 
@@ -2061,22 +2061,22 @@ This protocol is intended to be reusable.
 The reusable loop is:
 
 ```text
-Human defines intent and authority
-    -> AI inspects and proposes
-    -> Human approves scope
-    -> AI implements a bounded slice
-    -> tests attempt to prove behavior
-    -> counter-verification attempts to falsify it
-    -> Human controls Git history
-    -> AI adversarially reviews the complete change
-    -> Human triages findings
-    -> AI fixes accepted findings only
-    -> automated and manual evidence is captured
-    -> Human decides readiness and merge
-    -> post-merge verification closes the loop
+Maintainer defines intent and authority
+    -> Inspect and propose architecture
+    -> Maintainer approves scope
+    -> Implement a bounded slice
+    -> Tests attempt to prove behavior
+    -> Counter-verification attempts to falsify it
+    -> Maintainer controls Git history
+    -> Risk and failure-mode review evaluates the complete change
+    -> Maintainer triages findings
+    -> Fix accepted findings only
+    -> Capture automated and manual evidence
+    -> Maintainer decides readiness and merge
+    -> Post-merge verification closes the loop
 ```
 
-The objective is not to remove engineering judgment through AI.
+The objective is not to remove engineering judgment.
 
 The objective is to make engineering judgment more explicit, repeatable, inspectable, and difficult to fake.
 

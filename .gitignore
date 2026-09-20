@@ -7,6 +7,8 @@ build/
 .next/
 out/
 *.tsbuildinfo
+src/generated/
+packages/database/src/generated/
 # Test output
 coverage/
 test-results/
@@ -21,8 +23,10 @@ playwright-report/
 logs/
 tmp/
 .cache/
-# Local infrastructure state
+# Local infrastructure state & credentials
 .localstack/
+infra/pgbouncer/userlist.txt
+!infra/pgbouncer/userlist.txt.template
 # Editors
 .idea/
 .vscode/

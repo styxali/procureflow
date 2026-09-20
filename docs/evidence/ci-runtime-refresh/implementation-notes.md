@@ -6,7 +6,7 @@ During post-merge execution of PF-04, GitHub Actions issued deprecation warnings
 - Pinned action dependencies (`actions/checkout@v4`, `actions/setup-node@v4`, `pnpm/action-setup@v4`) targeted the deprecated Node.js 20 GitHub Action runner runtime.
 - The hosted workflow targeted the mutable `ubuntu-latest` label, creating potential for unexpected runner environment shifts.
 
-Additionally, independent upstream review identified that `pnpm/action-setup` v6.0.9 embeds pnpm 11.7.0 in its bootstrap path, triggering High-severity advisory GHSA-qrv3-253h-g69c before switching to the requested pnpm version. `pnpm/setup` is the official successor for pnpm v11+.
+Additionally, upstream issue tracking identified that `pnpm/action-setup` v6.0.9 embeds pnpm 11.7.0 in its bootstrap path, triggering High-severity advisory GHSA-qrv3-253h-g69c before switching to the requested pnpm version. `pnpm/setup` is the official successor for pnpm v11+.
 
 This maintenance slice updates action dependencies to Node.js 24-compatible releases, adopts `pnpm/setup` v2.1.0 to eliminate the bootstrap advisory, and pins the runner image to `ubuntu-24.04` while preserving all PF-04 execution semantics and supply-chain security invariants.
 

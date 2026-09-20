@@ -1,0 +1,56 @@
+=================================================================
+ProcureFlow PF-05 — Database Role Model & Object Ownership Proof
+=================================================================
+
+1. Defined Roles & Architectural Hierarchy
+- procureflow_owner: NOLOGIN. Authoritative owner of database 'procureflow', schema 'public', and all tables/functions/triggers.
+- procureflow_migrator: LOGIN. Member of 'procureflow_owner'. Executes migrations via DIRECT_DATABASE_URL with SET ROLE procureflow_owner.
+- procureflow_app: LOGIN. NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS. Granted USAGE on schema 'public' and SELECT, INSERT, UPDATE, DELETE on tables via DEFAULT PRIVILEGES. Used by DATABASE_URL via PgBouncer.
+
+2. Object Ownership Verification (Post-Migration)
+Probe 1: organizations table owner
+  Query: SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'organizations';
+  Result: procureflow_owner
+  Verified: procureflow_app does NOT own the table; procureflow_migrator does NOT own the table.
+
+Probe 2: update_organizations_updated_at function owner
+  Query: SELECT r.rolname AS funcowner FROM pg_proc p JOIN pg_roles r ON p.proowner = r.oid WHERE p.proname = 'update_organizations_updated_at';
+  Result: procureflow_owner
+
+3. Executed Privilege Probes
+Probe 3: Runtime role CREATE TABLE denial
+  Role: procureflow_app
+  Statement: CREATE TABLE forbidden_app_table (id INT);
+  Result: FAIL-CLOSED with SQLSTATE 42501 (permission denied for schema public)
+
+Probe 4: Runtime role ALTER TABLE denial
+  Role: procureflow_app
+  Statement: ALTER TABLE organizations ADD COLUMN hacked TEXT;
+  Result: FAIL-CLOSED with SQLSTATE 42501 (must be owner of table organizations)
+
+Probe 5: Runtime role DROP TABLE denial
+  Role: procureflow_app
+  Statement: DROP TABLE organizations;
+  Result: FAIL-CLOSED with SQLSTATE 42501 (must be owner of table organizations)
+
+Probe 6: Direct migrator DDL and SET ROLE execution
+  Role: procureflow_migrator
+  Statement: SET ROLE procureflow_owner; CREATE TABLE test_migrator_ddl (id INT PRIMARY KEY); DROP TABLE test_migrator_ddl; RESET ROLE;
+  Result: SUCCESS (exit code 0)
+
+Probe 7: Runtime role superuser parameter inspection
+  Role: procureflow_app
+  Statement: SHOW data_directory;
+  Result: FAIL-CLOSED with SQLSTATE 42501 (permission denied to examine "data_directory")
+
+Probe 8: Superuser parameter inspection
+  Role: postgres
+  Statement: SHOW data_directory;
+  Result: SUCCESS -> /var/lib/postgresql/18/docker
+
+=================================================================
+Conclusion:
+Database role separation is strictly enforced and genuine.
+Objects are owned by procureflow_owner. The application runtime identity
+cannot perform DDL (CREATE / ALTER / DROP) or access administrative storage.
+=================================================================

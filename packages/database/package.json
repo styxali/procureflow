@@ -1,0 +1,49 @@
+{
+  "name": "@procureflow/database",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PostgreSQL 18 database client, Prisma schema, migrations, and connection management for ProcureFlow.",
+  "engines": {
+    "node": ">=24.18.0 <25"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "bash -c 'shopt -s nullglob; rm -rf dist coverage src/generated .tsbuildinfo*'",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "tsc --build tsconfig.json",
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "budget:check": "node -e 'require(\"./dist/budget\").assertConnectionBudgetValid()'",
+    "test": "jest --runInBand",
+    "test:coverage": "jest --coverage --runInBand",
+    "test:unit": "jest src/ --runInBand",
+    "test:integration": "jest test/ --runInBand",
+    "test:open-handles": "jest test/open-handles.e2e-spec.ts --detectOpenHandles --forceExit=false",
+    "build": "tsc --build tsconfig.build.json"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "pg": "8.23.0"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.1.0",
+    "@types/pg": "8.23.1",
+    "dotenv": "16.6.1",
+    "prisma": "7.10.0",
+    "testcontainers": "12.1.0"
+  }
+}

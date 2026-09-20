@@ -2,7 +2,7 @@
 
 * **Status:** Accepted
 * **Date:** 2026-09-19
-* **Decider:** Ali El Bousklaoui (@styxali)
+* **Decision owner:** Ali (@styxali)
 * **Technical Scope:** Application framework, HTTP adapter, liveness boundary, and process lifecycle architecture
 
 ---

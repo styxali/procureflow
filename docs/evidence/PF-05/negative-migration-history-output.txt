@@ -1,0 +1,133 @@
+=================================================================
+ProcureFlow Repository Governance & Baseline Verification
+Target Root: /Users/dev/Desktop/Ali/Projects/procureflow
+=================================================================
+
+--> 1. Checking required governance, tooling, and application files...
+[PASS] Required file exists: CONTRIBUTING.md
+[PASS] Required file exists: .github/CODEOWNERS
+[PASS] Required file exists: .github/pull_request_template.md
+[PASS] Required file exists: .github/rulesets/main.json
+[PASS] Required file exists: docs/adr/0001-adopt-trunk-based-development.md
+[PASS] Required file exists: docs/adr/0002-use-jest-with-swc.md
+[PASS] Required file exists: docs/adr/0003-use-nestjs-with-express.md
+[PASS] Required file exists: docs/guides/github-workflow.md
+[PASS] Required file exists: docs/workflows/00-procureflow-engineering-game.md
+[PASS] Required file exists: docs/workflows/PF-01-repository-governance.md
+[PASS] Required file exists: docs/workflows/PF-02-typescript-quality-baseline.md
+[PASS] Required file exists: docs/workflows/PF-03-first-nestjs-api.md
+[PASS] Required file exists: scripts/github/apply-repository-governance.sh
+[PASS] Required file exists: scripts/repository/verify.sh
+[PASS] Required file exists: scripts/api/smoke-compiled.mjs
+[PASS] Required file exists: tsconfig.base.json
+[PASS] Required file exists: tsconfig.json
+[PASS] Required file exists: tsconfig.build.json
+[PASS] Required file exists: jest.base.cjs
+[PASS] Required file exists: jest.config.cjs
+[PASS] Required file exists: eslint.config.mjs
+[PASS] Required file exists: .prettierrc.json
+[PASS] Required file exists: .prettierignore
+[PASS] Required file exists: packages/config/package.json
+[PASS] Required file exists: packages/config/README.md
+[PASS] Required file exists: packages/config/tsconfig.json
+[PASS] Required file exists: packages/config/tsconfig.build.json
+[PASS] Required file exists: packages/config/jest.config.cjs
+[PASS] Required file exists: packages/config/src/index.ts
+[PASS] Required file exists: packages/config/src/environment.ts
+[PASS] Required file exists: packages/config/src/environment.spec.ts
+[PASS] Required file exists: apps/api/package.json
+[PASS] Required file exists: apps/api/README.md
+[PASS] Required file exists: apps/api/tsconfig.json
+[PASS] Required file exists: apps/api/tsconfig.build.json
+[PASS] Required file exists: apps/api/jest.config.cjs
+[PASS] Required file exists: apps/api/src/main.ts
+[PASS] Required file exists: apps/api/src/app.module.ts
+[PASS] Required file exists: apps/api/src/health/health.module.ts
+[PASS] Required file exists: apps/api/src/health/health.controller.ts
+[PASS] Required file exists: apps/api/test/health-live.e2e-spec.ts
+[PASS] Required file exists: .github/workflows/ci.yml
+[PASS] Required file exists: docs/adr/0004-use-staged-github-actions-ci.md
+[PASS] Required file exists: docs/guides/continuous-integration.md
+[PASS] Required file exists: docs/workflows/PF-04-staged-github-actions-ci.md
+[PASS] Required file exists: scripts/ci/run-act.sh
+[PASS] Required file exists: scripts/ci/fixtures/event-pr-draft.json
+[PASS] Required file exists: scripts/ci/fixtures/event-pr-ready.json
+[PASS] Required file exists: scripts/ci/fixtures/event-dispatch-quick.json
+[PASS] Required file exists: scripts/ci/fixtures/event-dispatch-full.json
+[PASS] Required file exists: docker-compose.yml
+[PASS] Required file exists: infra/postgres/postgresql.conf
+[PASS] Required file exists: infra/postgres/pg_hba.conf
+[PASS] Required file exists: infra/postgres/init/01-init-roles-and-db.sh
+[PASS] Required file exists: infra/pgbouncer/pgbouncer.ini
+[PASS] Required file exists: infra/pgbouncer/userlist.txt
+[PASS] Required file exists: packages/database/package.json
+[PASS] Required file exists: packages/database/README.md
+[PASS] Required file exists: packages/database/tsconfig.json
+[PASS] Required file exists: packages/database/tsconfig.build.json
+[PASS] Required file exists: packages/database/jest.config.cjs
+[PASS] Required file exists: packages/database/prisma/schema.prisma
+[PASS] Required file exists: packages/database/prisma.config.ts
+[PASS] Required file exists: packages/database/src/index.ts
+[PASS] Required file exists: packages/database/src/config.ts
+[PASS] Required file exists: packages/database/src/budget.ts
+[PASS] Required file exists: packages/database/src/client.ts
+[PASS] Required file exists: packages/database/src/direct.ts
+[PASS] Required file exists: scripts/database/db-diagnostics.mjs
+[PASS] Required file exists: docs/adr/0005-establish-postgresql-18-foundation.md
+[PASS] Required file exists: docs/guides/database-development.md
+[PASS] Required file exists: docs/guides/postgresql-operations-baseline.md
+[PASS] Required file exists: docs/workflows/PF-05-postgresql-18-foundation.md
+
+--> 2. Verifying executable permissions on scripts...
+[PASS] Script is executable (+x): scripts/github/apply-repository-governance.sh
+[PASS] Script is executable (+x): scripts/repository/verify.sh
+[PASS] Script is executable (+x): scripts/api/smoke-compiled.mjs
+[PASS] Script is executable (+x): scripts/ci/run-act.sh
+[PASS] Script is executable (+x): infra/postgres/init/01-init-roles-and-db.sh
+[PASS] Script is executable (+x): scripts/database/db-diagnostics.mjs
+
+--> 3. Checking shell syntax with bash -n...
+[PASS] Shell syntax clean: scripts/github/apply-repository-governance.sh
+[PASS] Shell syntax clean: scripts/repository/verify.sh
+[PASS] Shell syntax clean: scripts/ci/run-act.sh
+[PASS] Shell syntax clean: infra/postgres/init/01-init-roles-and-db.sh
+
+--> 4. Parsing and validating JSON files...
+[PASS] JSON syntax valid: package.json
+[PASS] JSON syntax valid: .github/rulesets/main.json
+[PASS] JSON syntax valid: tsconfig.base.json
+[PASS] JSON syntax valid: tsconfig.json
+[PASS] JSON syntax valid: tsconfig.build.json
+[PASS] JSON syntax valid: .prettierrc.json
+[PASS] JSON syntax valid: packages/config/package.json
+[PASS] JSON syntax valid: packages/config/tsconfig.json
+[PASS] JSON syntax valid: packages/config/tsconfig.build.json
+[PASS] JSON syntax valid: apps/api/package.json
+[PASS] JSON syntax valid: apps/api/tsconfig.json
+[PASS] JSON syntax valid: apps/api/tsconfig.build.json
+[PASS] JSON syntax valid: packages/database/package.json
+[PASS] JSON syntax valid: packages/database/tsconfig.json
+[PASS] JSON syntax valid: packages/database/tsconfig.build.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-pr-draft.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-pr-ready.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-dispatch-quick.json
+[PASS] JSON syntax valid: scripts/ci/fixtures/event-dispatch-full.json
+
+--> 5. Checking package, workspace, and tooling invariants...
+[PASS] Package, workspace, and tooling invariants satisfied.
+
+--> 6. Checking governance and architecture text contracts...
+[PASS] Governance and architecture text contracts satisfied.
+
+--> 7. Verifying CI workflow and supply-chain invariants...
+[PASS] CI workflow and supply-chain invariants satisfied.
+
+--> 8. Performing filesystem-level suspicious-file scan...
+[PASS] Suspicious-file scan clean (no accidental .env or secret key files).
+
+--> 9. Verifying database architecture, engine, and configuration invariants...
+[FAIL] Migration 20260919000000_init_organizations/migration.sql must use PostgreSQL 18 uuidv7() default
+
+=================================================================
+[FAIL] Repository verification failed. Fix violations above.
+=================================================================

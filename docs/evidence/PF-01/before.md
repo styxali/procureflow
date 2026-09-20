@@ -72,7 +72,7 @@ Establish the repository workflow that every future application, database, infra
 - dependency automation;
 - security scanning;
 - required status checks;
-- required human approvals.
+- required pull-request approvals.
 
 ## Acceptance Criteria
 

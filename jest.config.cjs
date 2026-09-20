@@ -11,6 +11,7 @@ module.exports = {
     "!<rootDir>/**/src/**/*.test.ts",
     "!<rootDir>/**/src/**/*.e2e-spec.ts",
     "!<rootDir>/**/src/**/*.d.ts",
+    "!<rootDir>/**/src/generated/**",
     "!<rootDir>/apps/api/src/main.ts",
   ],
   coverageDirectory: "<rootDir>/coverage",

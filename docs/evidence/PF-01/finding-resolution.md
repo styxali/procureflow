@@ -1,6 +1,6 @@
-# PF-01 Adversarial Review Finding Resolution
+# PF-01 Review Finding Resolution
 
-This document records the official triage, rationale, implementation, and verification for all findings identified during the adversarial review of **ProcureFlow PF-01 — Repository Governance and AI-Assisted Delivery** ([docs/evidence/PF-01/review-findings.md](review-findings.md)).
+This document records the official triage, rationale, implementation, and verification for all findings identified during the risk and failure-mode review of **ProcureFlow PF-01 — Repository Governance and Delivery Workflow** ([docs/evidence/PF-01/review-findings.md](review-findings.md)).
 
 ---
 

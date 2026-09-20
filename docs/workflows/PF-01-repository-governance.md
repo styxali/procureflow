@@ -1,4 +1,4 @@
-# ProcureFlow PF-01 — Establish Repository Governance and AI-Assisted Delivery
+# ProcureFlow PF-01 — Establish Repository Governance and Delivery Workflow
 
 ## Complete issue-to-merge workflow for the existing repository
 
@@ -79,7 +79,7 @@ ProcureFlow has a repository scaffold but does not yet have one executable, sour
 - branches;
 - Draft PR timing;
 - commit boundaries;
-- human versus AI authority;
+- maintainer ownership and execution boundaries;
 - tests and counter-verification;
 - review findings;
 - evidence;
@@ -122,9 +122,9 @@ GitHub Issue #1
     -> executable repository verifier
     -> negative verifier proof
     -> Draft PR evolved through the work
-    -> Antigravity plan-only review
+    -> implementation plan review
     -> cross-verification
-    -> adversarial review
+    -> risk and failure-mode review
     -> finding triage
     -> final local evidence
     -> Ready PR
@@ -169,15 +169,15 @@ as the stable roadmap identity and update the GitHub issue/branch number honestl
 
 PF-01 establishes:
 
-- the AI-assisted engineering game as repository policy;
+- the engineering game as repository policy;
 - issue-driven development;
 - short-lived branches;
 - Draft PRs;
 - intentional commit discipline;
-- human ownership of Git/GitHub operations;
-- bounded Antigravity implementation authority;
+- maintainer ownership of Git/GitHub operations;
+- bounded implementation authority;
 - cross/counter-verification;
-- adversarial review;
+- risk and failure-mode review;
 - finding disposition;
 - squash-merge policy;
 - contribution guidance;
@@ -244,9 +244,9 @@ A PR is the review/evidence surface.
 
 The final squash commit represents one coherent engineering decision on `main`.
 
-## Human authority
+## Maintainer authority
 
-The human owner controls:
+The maintainer controls:
 
 - `git`;
 - `gh`;
@@ -261,11 +261,11 @@ The human owner controls:
 - repository settings;
 - release claims.
 
-Antigravity never owns repository history.
+Automation never owns repository history.
 
-## AI authority
+## Automation boundaries
 
-Antigravity may:
+Automation may:
 
 - inspect approved files;
 - plan;
@@ -275,7 +275,7 @@ Antigravity may:
 - review;
 - implement accepted findings.
 
-Antigravity may not:
+Automation may not:
 
 - execute `git`, `gh`, `hub`, or manipulate `.git` (including indirectly through scripts or tools);
 - create, delete, or rename branches;
@@ -306,7 +306,7 @@ After PF-01:
 13. Ruleset enforcement is claimed only if GitHub actually supports and applies it.
 14. CI success is never claimed before CI exists.
 15. Evidence is never fabricated.
-16. AI review findings cannot silently disappear.
+16. Review findings cannot silently disappear.
 17. Public README claims distinguish current evidence from future intent.
 
 ---
@@ -642,7 +642,7 @@ Recommended opening language:
 ```markdown
 # ProcureFlow
 
-ProcureFlow is a staff-level backend engineering portfolio project being built incrementally in public repository history.
+ProcureFlow is a senior backend engineering portfolio project being built incrementally in public repository history.
 
 Its business surface is intentionally small so the repository can demonstrate production engineering depth across database correctness, multi-tenancy, reliable messaging, observability, failure recovery, performance, guarded AI integration, and cloud delivery.
 
@@ -730,15 +730,15 @@ sync main
     -> coherent commit
     -> push
     -> Draft PR
-    -> Antigravity plan-only
-    -> human approval
+    -> implementation plan pass
+    -> maintainer approval
     -> bounded implementation slices
     -> focused tests
     -> counter-verification
-    -> human diff inspection
+    -> maintainer diff inspection
     -> coherent commits
     -> full verification
-    -> adversarial review
+    -> risk and failure-mode review
     -> finding triage
     -> corrective slices
     -> final review
@@ -781,7 +781,7 @@ security/<issue>-<description>
 Examples:
 
 ```text
-docs(workflow): adopt AI-assisted engineering protocol
+docs(workflow): adopt engineering delivery protocol
 docs(repo): define contribution and review governance
 chore(repo): automate GitHub governance settings
 test(repo): add governance verification
@@ -859,11 +859,11 @@ Not applicable unless this PR makes a performance claim.
 - compatibility window:
 - rollback / roll-forward:
 
-## AI-assisted engineering record
+## engineering review and verification record
 - plan-only review:
-- human approval:
+- maintainer approval:
 - counter-verification:
-- adversarial review:
+- risk and failure-mode review:
 - finding dispositions:
 
 ## Deployment / rollout
@@ -889,7 +889,7 @@ Not applicable unless this PR makes a performance claim.
 - [ ] Failure paths were considered.
 - [ ] Security/tenant impact was checked.
 - [ ] Observability is not correctness-critical.
-- [ ] AI findings were triaged.
+- [ ] Review findings were triaged.
 - [ ] No secret/private environment file is committed.
 - [ ] PR title is suitable as the squash commit subject.
 ```
@@ -946,7 +946,7 @@ independent approval occurred
 
 PF-01 keeps required approving review count at zero.
 
-When a real independent reviewer exists, governance may evolve in a later PR.
+Should team collaboration expand in the future, governance may evolve in a later PR.
 
 ---
 
@@ -969,8 +969,8 @@ linear main history
 branch deletion after merge
 Draft PRs early
 feature-branch commits remain reviewable
-human owns Git/GitHub authority
-AI may assist only inside bounded workflow
+maintainer owns Git/GitHub authority
+Implementation proceeds only inside bounded workflow
 ```
 
 Alternatives to record:
@@ -980,14 +980,14 @@ Alternatives to record:
 - merge commits;
 - rebase merge as default;
 - direct-to-main workflow;
-- autonomous AI Git operations.
+- unapproved automated Git operations.
 
 Consequences must include:
 
 - intermediate branch commits do not survive as independent `main` commits;
 - PR body/evidence therefore matters;
 - large changes must be decomposed;
-- solo review requires disciplined self-review and adversarial tooling;
+- solo review requires disciplined self-review and strict testing;
 - platform enforcement may differ by GitHub plan.
 
 Use the actual acceptance date when the ADR is created.
@@ -1016,8 +1016,8 @@ It must teach the exact normal lifecycle:
 8. commit;
 9. push;
 10. open Draft PR;
-11. run Antigravity plan-only;
-12. human approves/corrects;
+11. run implementation plan pass;
+12. maintainer approves/corrects;
 13. implement bounded slice;
 14. run focused tests;
 15. counter-verify;
@@ -1025,7 +1025,7 @@ It must teach the exact normal lifecycle:
 17. commit/push;
 18. repeat;
 19. full verification;
-20. adversarial review;
+20. risk and failure-mode review;
 21. triage;
 22. fix accepted findings;
 23. reverify;
@@ -1151,7 +1151,7 @@ Responsibilities:
 10. inspect ruleset API availability;
 11. report policy-only mode honestly if unavailable.
 
-The script uses standard GitHub CLI commands (`gh repo edit`) to apply repository settings. If calling the ruleset REST API directly, exact verification of the currently supported GitHub API version is a human execution-time gate; do not hard-code unverified version headers.
+The script uses standard GitHub CLI commands (`gh repo edit`) to apply repository settings. If calling the ruleset REST API directly, exact verification of the currently supported GitHub API version is a pre-execution verification gate; do not hard-code unverified version headers.
 
 ## Required repository edit
 
@@ -1227,20 +1227,20 @@ Perform a scoped filesystem inspection of workspace directories (excluding `node
 - reject unapproved `.env*` files (allowing only `.env.example`);
 - reject filenames ending with common private-key forms (`.pem`, `.key`, `.p12`, `.pfx`).
 
-Note: This is an offline directory scan with documented limitations. Tracked-secret index verification is handled separately as a human Git gate.
+Note: This is an offline directory scan with documented limitations. Tracked-secret index verification is handled separately as a maintainer Git gate.
 
 ## Required governance text
 
 Verify key contracts exist via grep:
 - CODEOWNERS defines `@styxali` default owner;
-- PR template contains "Authority and invariants", "Observability", and "AI-assisted engineering record";
-- CONTRIBUTING explicitly defines human Git/GitHub ownership and bounded AI authority;
+- PR template contains "Authority and invariants", "Observability", and "engineering review and verification record";
+- CONTRIBUTING explicitly defines maintainer Git/GitHub ownership and execution boundaries;
 - ADR-0001 records trunk-based development and squash merge.
 
 ## Git-independence invariant
 
 `scripts/repository/verify.sh` must NEVER invoke `git` (no `git diff`, `git status`, `git ls-files`, `git diff --check`).
-Whitespace, patch hygiene, and staged-diff checks are human-only pre-commit and pre-merge gates.
+Whitespace, patch hygiene, and staged-diff checks are maintainer pre-commit and pre-merge gates.
 
 ---
 
@@ -1419,7 +1419,7 @@ Review:
 - admin bypass guidance;
 - fabricated CODEOWNER approval;
 - ruleset claims unsupported by the current GitHub plan;
-- Antigravity executing Git/GitHub actions;
+- automation executing Git/GitHub actions;
 - secrets in evidence;
 - untrusted fork code on future self-hosted runners.
 
@@ -1508,7 +1508,7 @@ This avoids a second meaningless commit whose only purpose is to reference the c
 
 ---
 
-# 31. Antigravity plan-only gate
+# 31. Implementation plan gate
 
 Run after:
 
@@ -1557,7 +1557,7 @@ Do not suggest application features, database work, RabbitMQ, Redis, AI product 
 
 ---
 
-# 32. Human approval gate
+# 32. Maintainer approval gate
 
 Record one:
 
@@ -1575,7 +1575,7 @@ If corrections change this workflow materially, update the repository copy befor
 
 ## Purpose
 
-Bring the new canonical AI-assisted workflow into the existing repository and correct public bootstrap claims.
+Bring the new canonical engineering workflow into the existing repository and correct public bootstrap claims.
 
 ## Allowed files
 
@@ -1592,7 +1592,7 @@ No README changes in Slice 0 (deferred to Slice 1).
 No governance scripts yet.
 No application/toolchain/runtime implementation.
 
-## Antigravity implementation prompt
+## Implementation prompt
 
 ```text
 Implement PF-01 Slice 0 only.
@@ -1614,7 +1614,7 @@ Run only approved non-Git checks.
 Report changed files and results.
 ```
 
-## Human inspection
+## Maintainer inspection
 
 ```bash
 git status --short
@@ -1646,7 +1646,7 @@ git diff --check
 Commit:
 
 ```bash
-git commit -m "docs(workflow): adopt AI-assisted engineering protocol"
+git commit -m "docs(workflow): adopt engineering delivery protocol"
 ```
 
 ## Why this commit boundary
@@ -1671,7 +1671,7 @@ Use:
 cat > /tmp/pf-01-pr.md <<EOF
 ## Problem / Context
 
-ProcureFlow has a repository scaffold but no executable, source-controlled governance and AI-assisted delivery workflow.
+ProcureFlow has a repository scaffold but no executable, source-controlled governance and delivery workflow.
 
 Refs #${ISSUE_NUMBER}
 
@@ -1696,7 +1696,7 @@ This PR is the transition from the two pre-governance bootstrap commits into the
 - reproducible GitHub settings
 - local governance verification
 - counter-verification
-- adversarial review/evidence
+- risk and failure-mode review/evidence
 
 ### Excluded
 - application code
@@ -1709,7 +1709,7 @@ This PR is the transition from the two pre-governance bootstrap commits into the
 ## Reviewer focus
 
 1. Does the workflow tell the truth about what is and is not implemented?
-2. Is human versus AI authority explicit?
+2. Is maintainer ownership and execution boundaries explicit?
 3. Does repository enforcement fail honestly when GitHub-plan features are unavailable?
 4. Does verification prove repository policy rather than merely document it?
 
@@ -1749,7 +1749,7 @@ Waiting until the implementation is complete would remove review context from th
 
 ## Purpose
 
-Define how humans and AI work inside the repository.
+Define ownership and execution boundaries inside the repository.
 
 ## Files
 
@@ -1768,7 +1768,7 @@ apps/README.md
 
 Use the contracts in Sections 16–20 of this workflow.
 
-## Antigravity prompt
+## Implementation guidance
 
 ```text
 Implement PF-01 Slice 1 only.
@@ -1793,10 +1793,10 @@ Requirements:
 - intentional commits;
 - Draft PR early;
 - squash merge;
-- human ownership of Git/GitHub;
-- bounded Antigravity role (never stages files, never runs Git);
+- maintainer ownership of Git/GitHub;
+- bounded execution role (never stages files, never runs Git);
 - cross-verification;
-- adversarial review;
+- risk and failure-mode review;
 - finding triage;
 - no fake reviewer or fake CI claims;
 - CODEOWNERS defines routing only; zero required approvals is documented as repository/ruleset policy for solo maintainer;
@@ -1811,7 +1811,7 @@ Report changed files and results.
 
 ## Counter-verification
 
-Antigravity review-only prompt:
+Review-only prompt:
 
 ```text
 Counter-verify PF-01 Slice 1.
@@ -1821,18 +1821,18 @@ Do not execute git/gh.
 
 Try to falsify these claims:
 - the contribution guide matches the Engineering Game;
-- the PR template captures authority, failure, security, observability, tests, and AI review;
+- the PR template captures authority, failure, security, observability, tests, and review findings;
 - CODEOWNERS does not imply independent approval;
 - ADR-0001 accurately reflects solo-maintainer trade-offs;
 - the workflow does not claim CI or runtime capabilities that do not exist;
-- no instruction grants Antigravity Git/GitHub authority;
+- no instruction grants automation Git/GitHub authority;
 - README and apps/README.md current/planned claims are honest and agree without BullMQ;
 - .gitignore is free of act and stray EOF.
 
 Report only concrete mismatches.
 ```
 
-## Human inspection
+## Maintainer inspection
 
 ```bash
 git status --short
@@ -1889,7 +1889,7 @@ scripts/github/apply-repository-governance.sh
 - no fake independent approval;
 - GitHub API errors outside the expected unsupported-plan case fail visibly.
 
-## Antigravity prompt
+## Implementation guidance
 
 ```text
 Implement PF-01 Slice 2 only.
@@ -1921,7 +1921,7 @@ Do not call GitHub APIs yourself.
 Report files/results.
 ```
 
-## Human verification before commit
+## Pre-commit verification
 
 ```bash
 python3 -m json.tool .github/rulesets/main.json >/dev/null
@@ -1959,7 +1959,7 @@ scripts/repository/verify.sh
 package.json
 ```
 
-## Antigravity prompt
+## Implementation guidance
 
 ```text
 Implement PF-01 Slice 3 only.
@@ -1989,7 +1989,7 @@ Run the new verifier.
 Report exact output.
 ```
 
-## Human verification
+## Pre-push verification
 
 ```bash
 chmod +x \
@@ -2048,7 +2048,7 @@ The working tree must contain only intentional evidence changes.
 
 # 39. Apply GitHub governance
 
-Only the human executes the GitHub mutation.
+Only the repository maintainer executes the GitHub mutation.
 
 First inspect the script:
 
@@ -2190,14 +2190,14 @@ CI passed
 
 ---
 
-# 41. Adversarial review gate
+# 41. Risk and failure-mode review gate
 
-After normal verification, Antigravity switches to review-only mode.
+After normal verification, conduct a review-only pass.
 
 Prompt:
 
 ```text
-Review the complete ProcureFlow PF-01 PR as a strict Staff-level repository-governance,
+Review the complete ProcureFlow PF-01 PR against repository governance,
 security, delivery-process, testing, and portfolio-evidence reviewer.
 
 Do not edit files.
@@ -2208,7 +2208,7 @@ Review the complete PF-01 change, not only the latest slice.
 Check specifically for:
 
 1. Documentation that claims capabilities ProcureFlow has not implemented.
-2. Any Antigravity instruction that grants Git/GitHub authority.
+2. Any instruction that grants automation Git/GitHub authority.
 3. Mismatch between Engineering Game, CONTRIBUTING, PR template, ADR, and GitHub guide.
 4. Ruleset settings that pretend independent review exists.
 5. Required CI/status checks before CI exists.
@@ -2285,7 +2285,7 @@ For each accepted finding:
 - report exact changed files/results.
 ```
 
-Human then:
+Maintainer then:
 
 ```bash
 git status --short
@@ -2385,7 +2385,7 @@ gh pr view \
 Expected logical story:
 
 ```text
-docs(workflow): adopt AI-assisted engineering protocol
+docs(workflow): adopt engineering delivery protocol
 docs(repo): define contribution and review governance
 chore(repo): automate GitHub governance settings
 test(repo): add governance verification
@@ -2446,7 +2446,7 @@ PF-01 may leave Draft only when:
 - repository verifier passes;
 - negative verifier proof exists;
 - GitHub settings were inspected/applied honestly;
-- adversarial review completed;
+- risk and failure-mode review completed;
 - findings triaged;
 - accepted findings fixed/reverified;
 - full diff reviewed;
@@ -2543,7 +2543,7 @@ to bypass requirements in the normal path.
 
 # 48. Merge
 
-Human command:
+Maintainer merge command:
 
 ```bash
 gh pr merge --squash --delete-branch
@@ -2668,7 +2668,7 @@ It teaches:
 - why branches are temporary;
 - why Draft PRs open early;
 - why branch commits and squash-main history serve different purposes;
-- why AI cannot own repository history;
+- why automation cannot own repository history;
 - why verification should be falsifiable;
 - why a review finding needs a disposition;
 - why repo settings should be reproducible;
@@ -2687,10 +2687,10 @@ After PF-01 merges and post-merge proof succeeds, future ProcureFlow PRs may ass
 issue-driven workflow exists
 short-lived branch policy exists
 Draft PR workflow exists
-human/Antigravity authority is defined
+maintainer ownership and execution boundaries are defined
 commit discipline is defined
 cross-verification exists
-adversarial review exists
+risk and failure-mode review exists
 finding triage exists
 squash merge is repository policy
 governance files are locally verifiable
@@ -2710,7 +2710,7 @@ It may not pretend CI, application, database, broker, observability, or cloud ca
 This workflow was rebuilt from:
 
 - the original ProcureFlow Repository Governance plan;
-- the ProcureFlow AI-Assisted Engineering Game;
+- the ProcureFlow Engineering Game;
 - the current repository state supplied before implementation.
 
 GitHub CLI and repository-ruleset semantics were rechecked against official GitHub documentation on **2026-08-18**.

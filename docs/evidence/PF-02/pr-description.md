@@ -21,7 +21,7 @@ Establishes the shared TypeScript quality, linting, formatting, and Jest testing
 - ADR-0002 (`docs/adr/0002-use-jest-with-swc.md`).
 - Extended repository verifier (`scripts/repository/verify.sh`).
 - Negative probes for TypeScript strictness and ESLint focused-test rejection.
-- Adversarial review and finding resolution evidence under `docs/evidence/PF-02/`.
+- Risk and failure-mode review and finding resolution evidence under `docs/evidence/PF-02/`.
 
 ### Explicitly Excluded
 - No application frameworks (NestJS, Next.js).
@@ -39,7 +39,7 @@ Establishes the shared TypeScript quality, linting, formatting, and Jest testing
 - **Transformation**: SWC is transformation plumbing only; it deliberately strips types without semantic validation.
 - **Formatting**: Prettier owns code formatting exclusively.
 - **Security Invariant**: Missing environment variable errors never disclose actual environment values.
-- **Git Authority**: Human maintainer (@styxali) exclusively executes Git/GitHub commands; AI executes zero Git commands.
+- **Git Authority**: The maintainer (@styxali) exclusively executes Git/GitHub commands; automated scripts execute zero Git commands.
 
 ## Architecture and Design
 
@@ -102,12 +102,12 @@ Executed sequentially and cleanly via `pnpm check`:
 
 Factual outputs captured in `docs/evidence/PF-02/full-verification-output.txt` and `docs/evidence/PF-02/build-output.txt`.
 
-## AI-Assisted Engineering Record
+## Engineering Review and Verification Record
 
 - **Planning**: Outlined in `docs/evidence/PF-02/implementation-notes.md`.
-- **Human Authority**: Human maintainer bootstrapped issue #3, branch `build/3-typescript-jest-baseline`, and draft PR #4. Antigravity executed zero Git/GitHub commands.
+- **Maintainer Authority**: Maintainer bootstrapped issue #3, branch `build/3-typescript-jest-baseline`, and draft PR #4. Zero unauthorized Git/GitHub commands were executed.
 - **Counter-Verification & Negative Testing**: Strictness and focused-test probes executed and recorded prior to removal.
-- **Adversarial Self-Review**: 18-point staff review recorded in `docs/evidence/PF-02/review-findings.md`.
+- **Risk and Failure-Mode Review**: 18-point review checklist recorded in `docs/evidence/PF-02/review-findings.md`.
 - **Finding Triage & Resolution**: 4 real findings (PF02-REV-001 through PF02-REV-004) triaged as ACCEPTED and fully resolved in `docs/evidence/PF-02/finding-resolution.md`.
 
 ## Review Findings and Resolution

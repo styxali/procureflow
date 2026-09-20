@@ -1,0 +1,48 @@
+=================================================================
+ProcureFlow PF-05 — Runtime Role Negative Security Proof
+Authority: Least Privilege & DDL Prohibition on procureflow_app
+Target: Disposable PostgreSQL 18.6 Container (Testcontainers)
+=================================================================
+
+1. Runtime Role DDL Denial
+Target Role: procureflow_app (LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS)
+Statement Attempted:
+  CREATE TABLE forbidden_app_table (id INT);
+
+Observed Error:
+  error: permission denied for schema public
+  code: "42501" (insufficient_privilege)
+  severity: "ERROR"
+
+Result: PASSED. Runtime application role cannot create, drop, or alter schema objects.
+
+-----------------------------------------------------------------
+
+2. Superuser Attribute Inspection Denial
+Target Role: procureflow_app
+Statement Attempted:
+  SHOW data_directory;
+
+Observed Error:
+  error: permission denied to examine "data_directory"
+  detail: "Only system administrators can examine the parameter \"data_directory\"."
+  code: "42501" (insufficient_privilege)
+
+Result: PASSED. Non-superuser application identity cannot inspect internal storage paths.
+
+-----------------------------------------------------------------
+
+3. Direct Migrator DDL Validation
+Target Role: procureflow_migrator (member of procureflow_owner)
+Statement Attempted:
+  CREATE TABLE test_migrator_ddl (id INT PRIMARY KEY);
+  DROP TABLE test_migrator_ddl;
+
+Result: PASSED (Command completed successfully).
+
+=================================================================
+Summary:
+Confirmed strict role separation. Migrations require direct privileged access
+(procureflow_migrator); normal application queries operate under unprivileged
+DML-only constraints (procureflow_app).
+=================================================================

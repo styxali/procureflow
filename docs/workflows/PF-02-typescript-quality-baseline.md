@@ -31,7 +31,7 @@ PF-02 deliberately introduces the engineering system before application complexi
 - ADR-0002
 - repository verifier extension
 - factual PF-02 evidence
-- adversarial review and finding triage
+- risk and failure-mode review and finding triage
 
 ## Non-goals
 
@@ -43,8 +43,8 @@ PF-02 does not introduce NestJS, Next.js, PostgreSQL, Prisma, Testcontainers, Ra
 - Jest owns runtime test execution.
 - SWC is transformation plumbing only.
 - Prettier owns formatting.
-- Human owns Git/GitHub history.
-- Antigravity may modify files and run non-Git verification only.
+- Maintainer owns Git/GitHub history.
+- Automation may modify files and run non-Git verification only.
 
 ## Required tooling contract
 
@@ -79,7 +79,7 @@ The implementation must demonstrate:
 3. REFACTOR RED — typed MissingEnvironmentVariableError contract specified.
 4. REFACTOR GREEN — typed error implemented without changing successful behavior.
 
-For the compact PF workflow, preserve these transitions through actual captured test/typecheck output rather than stopping for separate human commits between every TDD phase.
+For the compact PF workflow, preserve these transitions through actual captured test/typecheck output rather than stopping for separate commits between every TDD phase.
 
 ## Security contract
 
@@ -117,11 +117,11 @@ No GitHub CI exists yet. Absence of remote checks must never be described as CI 
 
 ## Evidence
 
-Persist factual evidence under docs/evidence/PF-02, including baseline/metadata, implementation notes, RED/GREEN/REFACTOR output, negative probes, coverage/build/full verification, limitations, adversarial findings, finding resolution, and final PR description.
+Persist factual evidence under docs/evidence/PF-02, including baseline/metadata, implementation notes, RED/GREEN/REFACTOR output, negative probes, coverage/build/full verification, limitations, review findings, finding resolution, and final PR description.
 
 ## Review gate
 
-Adversarially try to falsify strictness inheritance, SWC/Jest separation, typed ESLint, exact dependency pins, workspace/build correctness, generated-file exclusion, secret non-leakage, TDD validity, coverage claims, verifier coverage, and scope boundaries.
+Rigorous inspection must challenge strictness inheritance, SWC/Jest separation, typed ESLint, exact dependency pins, workspace/build correctness, generated-file exclusion, secret non-leakage, TDD validity, coverage claims, verifier coverage, and scope boundaries.
 
 Every real finding is ACCEPTED, REJECTED WITH REASON, or DEFERRED WITH EXPLICIT TARGET.
 

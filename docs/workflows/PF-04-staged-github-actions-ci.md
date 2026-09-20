@@ -90,5 +90,5 @@ A controlled negative probe must temporarily replace one action SHA with a movin
 No database, broker, Redis, OIDC, application telemetry, Docker image delivery, Azure deployment, self-hosted CI job, CodeQL, dependency review or load benchmark.
 
 ## Merge
-Squash only after local command proof, act proof, adversarial review and real Ready-PR GitHub-hosted Quick proof.
+Squash only after local command proof, act proof, risk and failure-mode review and real Ready-PR GitHub-hosted Quick proof.
 After merge, prove main Quick+Deep and manual quick/full before closing the issue.

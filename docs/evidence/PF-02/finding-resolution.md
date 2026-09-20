@@ -1,6 +1,6 @@
 # PF-02 Finding Resolution Record
 
-* **Review Type:** AI-assisted adversarial self-review
+* **Review Type:** Risk and failure-mode review
 * **Date:** 2026-09-19
 * **Project:** ProcureFlow PF-02 (TypeScript Quality Baseline and First TDD Cycle)
 

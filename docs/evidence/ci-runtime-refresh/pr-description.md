@@ -30,8 +30,8 @@ Refresh GitHub Actions third-party action runtime dependencies to Node.js 24-com
 - Configured `-P ubuntu-24.04=catthehacker/ubuntu:act-24.04` in `ACT_ARGS` so local event simulations correctly map the pinned runner image without warning.
 
 ### 4. Documentation
-- Updated [ADR-0004](docs/adr/0004-use-staged-github-actions-ci.md) Section 6 Maintenance History.
-- Updated [CI Guide](docs/guides/continuous-integration.md) and [README.md](README.md) to record the `ubuntu-24.04` runner pin and `pnpm/setup` v2.1.0 decision.
+- Updated [ADR-0004](../../adr/0004-use-staged-github-actions-ci.md) Section 6 Maintenance History.
+- Updated [CI Guide](../../guides/continuous-integration.md) and [README.md](../../../README.md) to record the `ubuntu-24.04` runner pin and `pnpm/setup` v2.1.0 decision.
 
 ---
 
@@ -53,13 +53,13 @@ All evidence committed under `docs/evidence/ci-runtime-refresh/`:
 - **Negative Action Pin Probe:** Moving tag injection (`pnpm/setup@v2`) rejected fail-closed with exit code 1 (`negative-action-pin-output.txt`).
 - **Local Verification:** Full execution of `pnpm install --frozen-lockfile`, `pnpm ci:quick`, `pnpm ci:deep`, `pnpm ci:full`, `pnpm repo:check`, and `pnpm check` passed cleanly with exit code 0 (`local-verification-output.txt`).
 - **Local `act` Simulation:** `pnpm act:list`, `pnpm act:draft`, `pnpm act:pr`, `pnpm act:quick`, and `pnpm act:full` all passed cleanly (`act-proof-summary.md`).
-- **Adversarial Review:** 12 invariant checks verified clean; RR-001 and RR-002 findings resolved (`review-findings.md`, `finding-resolution.md`).
+- **Risk and Failure-Mode Review:** 12 invariant checks verified clean; RR-001 and RR-002 findings resolved (`review-findings.md`, `finding-resolution.md`).
 
 ---
 
-## Remote Proof (Pending Human Remote Gate)
+## Remote Proof (Pending Hosted Gate)
 
-Hosted verification is planned per `docs/evidence/ci-runtime-refresh/remote-proof-plan.md` upon human push:
+Hosted verification is planned per `docs/evidence/ci-runtime-refresh/remote-proof-plan.md` upon branch push:
 - [ ] Confirm Draft PR #12 allocates 0 runner compute.
 - [ ] Confirm Ready PR #12 executes Quick on `ubuntu-24.04` and skips Deep.
 - [ ] Confirm `main` push executes Quick then Deep on `ubuntu-24.04`.
