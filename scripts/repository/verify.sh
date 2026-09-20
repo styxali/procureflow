@@ -123,6 +123,34 @@ REQUIRED_FILES=(
   "docs/guides/health-endpoints.md"
   "docs/runbooks/database-readiness.md"
   "docs/workflows/PF-06-database-readiness.md"
+  "apps/api/src/configure-application.ts"
+  "apps/api/src/configure-application.spec.ts"
+  "apps/api/src/database/database.module.spec.ts"
+  "apps/api/src/organizations/organizations.module.ts"
+  "apps/api/src/organizations/domain/organization.entity.ts"
+  "apps/api/src/organizations/domain/organization.entity.spec.ts"
+  "apps/api/src/organizations/domain/organization-slug-conflict.error.ts"
+  "apps/api/src/organizations/application/organization.repository.ts"
+  "apps/api/src/organizations/application/create-organization.service.ts"
+  "apps/api/src/organizations/application/create-organization.service.spec.ts"
+  "apps/api/src/organizations/infrastructure/prisma-organization.repository.ts"
+  "apps/api/src/organizations/infrastructure/prisma-organization.repository.spec.ts"
+  "apps/api/src/organizations/presentation/create-organization.dto.ts"
+  "apps/api/src/organizations/presentation/create-organization.dto.spec.ts"
+  "apps/api/src/organizations/presentation/organization-response.dto.ts"
+  "apps/api/src/organizations/presentation/organizations.controller.ts"
+  "apps/api/src/organizations/presentation/organizations.controller.spec.ts"
+  "apps/api/test/create-organization.e2e-spec.ts"
+  "docs/adr/0007-organization-creation-vertical-slice.md"
+  "docs/guides/organizations-api.md"
+  "docs/workflows/PF-07-first-business-vertical-slice.md"
+  "docs/evidence/PF-07/red.md"
+  "docs/evidence/PF-07/implementation-notes.md"
+  "docs/evidence/PF-07/test-results.md"
+  "docs/evidence/PF-07/concurrency-proof.md"
+  "docs/evidence/PF-07/review-findings.md"
+  "docs/evidence/PF-07/finding-resolution.md"
+  "docs/evidence/PF-07/limitations.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -930,7 +958,161 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 10. Final Decision
+# 10. Organization Slice Architecture and Invariants (PF-07)
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 10. Verifying PF-07 organization vertical slice architecture and invariants..."
+
+python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
+import os
+import sys
+import re
+
+repo_root = sys.argv[1]
+errors = []
+
+# 1. Inspect Domain and Application Layer Decoupling
+domain_app_dirs = [
+    os.path.join(repo_root, "apps/api/src/organizations/domain"),
+    os.path.join(repo_root, "apps/api/src/organizations/application"),
+]
+
+forbidden_imports = [
+    "@nestjs/",
+    "@procureflow/database",
+    "@prisma/",
+    "prisma",
+    "express",
+    "supertest",
+]
+
+for d in domain_app_dirs:
+    if not os.path.exists(d):
+        errors.append(f"Directory {d} is missing")
+        continue
+    for fname in os.listdir(d):
+        if fname.endswith(".ts") and not fname.endswith(".spec.ts"):
+            fpath = os.path.join(d, fname)
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            for forb in forbidden_imports:
+                if f'from "{forb}' in content or f"from '{forb}'" in content or f'import("{forb}' in content:
+                    errors.append(f"Clean architecture violation: {fpath} imports forbidden dependency '{forb}'")
+
+# 2. Inspect OrganizationRepository Port
+repo_port_path = os.path.join(repo_root, "apps/api/src/organizations/application/organization.repository.ts")
+if os.path.exists(repo_port_path):
+    with open(repo_port_path, "r", encoding="utf-8") as f:
+        port_content = f.read()
+    if "ORGANIZATION_REPOSITORY" not in port_content:
+        errors.append("organization.repository.ts must export ORGANIZATION_REPOSITORY symbol token")
+    if "Prisma" in port_content or "prisma" in port_content:
+        errors.append("organization.repository.ts must not contain Prisma persistence references")
+else:
+    errors.append("apps/api/src/organizations/application/organization.repository.ts is missing")
+
+# 3. Inspect Presentation Layer Boundaries (Controller)
+ctrl_path = os.path.join(repo_root, "apps/api/src/organizations/presentation/organizations.controller.ts")
+if os.path.exists(ctrl_path):
+    with open(ctrl_path, "r", encoding="utf-8") as f:
+        ctrl_content = f.read()
+    for forb in ["Prisma", "P2002", "@procureflow/database", "@prisma/"]:
+        if forb in ctrl_content:
+            errors.append(f"organizations.controller.ts must not reference persistence details: '{forb}'")
+    if 'version: "1"' not in ctrl_content and "version: '1'" not in ctrl_content:
+        errors.append("organizations.controller.ts must declare version: '1'")
+else:
+    errors.append("apps/api/src/organizations/presentation/organizations.controller.ts is missing")
+
+# 4. Inspect Persistence Adapter (PrismaOrganizationRepository)
+adapter_path = os.path.join(repo_root, "apps/api/src/organizations/infrastructure/prisma-organization.repository.ts")
+if os.path.exists(adapter_path):
+    with open(adapter_path, "r", encoding="utf-8") as f:
+        adapter_content = f.read()
+    if "@Inject(DATABASE_CLIENT)" not in adapter_content:
+        errors.append("PrismaOrganizationRepository must inject DATABASE_CLIENT directly")
+    if "DatabaseService" in adapter_content:
+        errors.append("PrismaOrganizationRepository must not use DatabaseService as persistence gateway")
+    # Statement atomicity & constraint authority: no check-then-act, no upsert, no transactions
+    for anti_pattern in ["findUnique", "findFirst", "count", "upsert", "$transaction"]:
+        if anti_pattern in adapter_content:
+            errors.append(f"PrismaOrganizationRepository violates statement atomicity: uses '{anti_pattern}'")
+    if "P2002" not in adapter_content:
+        errors.append("PrismaOrganizationRepository must catch Prisma unique constraint violation P2002")
+    if "organizations_slug_key" not in adapter_content:
+        errors.append("PrismaOrganizationRepository must verify organizations_slug_key constraint")
+else:
+    errors.append("apps/api/src/organizations/infrastructure/prisma-organization.repository.ts is missing")
+
+# 5. Inspect DatabaseModule Token Export
+db_module_path = os.path.join(repo_root, "apps/api/src/database/database.module.ts")
+if os.path.exists(db_module_path):
+    with open(db_module_path, "r", encoding="utf-8") as f:
+        db_module_content = f.read()
+    if "DATABASE_CLIENT" not in db_module_content or "DATABASE_CLIENT" not in db_module_content:
+        errors.append("DatabaseModule must export DATABASE_CLIENT for infrastructure persistence adapters")
+else:
+    errors.append("apps/api/src/database/database.module.ts is missing")
+
+# 6. Inspect configureApplication Boundary
+config_app_path = os.path.join(repo_root, "apps/api/src/configure-application.ts")
+if os.path.exists(config_app_path):
+    with open(config_app_path, "r", encoding="utf-8") as f:
+        ca_content = f.read()
+    if "VersioningType.URI" not in ca_content:
+        errors.append("configureApplication must enable VersioningType.URI")
+    for pipe_opt in ["whitelist: true", "forbidNonWhitelisted: true", "forbidUnknownValues: true", "stopAtFirstError: false"]:
+        if pipe_opt not in ca_content:
+            errors.append(f"configureApplication must configure ValidationPipe with {pipe_opt}")
+    if "enableShutdownHooks" in ca_content:
+        errors.append("configureApplication must not own enableShutdownHooks (preserved in main.ts)")
+else:
+    errors.append("apps/api/src/configure-application.ts is missing")
+
+# 7. Inspect main.ts Lifecycle Ownership
+main_ts_path = os.path.join(repo_root, "apps/api/src/main.ts")
+if os.path.exists(main_ts_path):
+    with open(main_ts_path, "r", encoding="utf-8") as f:
+        main_content = f.read()
+    if "configureApplication(app)" not in main_content:
+        errors.append("main.ts must call configureApplication(app)")
+    if "app.enableShutdownHooks()" not in main_content:
+        errors.append("main.ts must own app.enableShutdownHooks()")
+else:
+    errors.append("apps/api/src/main.ts is missing")
+
+# 8. Inspect HealthController Version Neutrality
+health_ctrl_path = os.path.join(repo_root, "apps/api/src/health/health.controller.ts")
+if os.path.exists(health_ctrl_path):
+    with open(health_ctrl_path, "r", encoding="utf-8") as f:
+        hc_content = f.read()
+    if "VERSION_NEUTRAL" not in hc_content:
+        errors.append("health.controller.ts must be marked with VERSION_NEUTRAL")
+else:
+    errors.append("apps/api/src/health/health.controller.ts is missing")
+
+# 9. Inspect ADR-0007 Integrity
+adr7_path = os.path.join(repo_root, "docs/adr/0007-organization-creation-vertical-slice.md")
+if os.path.exists(adr7_path):
+    with open(adr7_path, "r", encoding="utf-8") as f:
+        adr7_content = f.read()
+    if "Ali (@styxali)" not in adr7_content:
+        errors.append("docs/adr/0007-organization-creation-vertical-slice.md must specify Decision owner: Ali (@styxali)")
+    if "**Status:** Accepted" not in adr7_content and "Status: Accepted" not in adr7_content:
+        errors.append("docs/adr/0007-organization-creation-vertical-slice.md must declare Status: Accepted")
+else:
+    errors.append("docs/adr/0007-organization-creation-vertical-slice.md is missing")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] PF-07 organization vertical slice architecture and invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 11. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

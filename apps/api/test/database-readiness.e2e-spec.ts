@@ -4,6 +4,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
+import { configureApplication } from "../src/configure-application.js";
 import { DatabaseService } from "../src/database/database.service.js";
 import { DATABASE_CONFIG } from "../src/database/database.tokens.js";
 
@@ -40,6 +41,7 @@ describe("Database Readiness Integration (e2e with PostgreSQL 18)", () => {
         .compile();
 
       app = moduleFixture.createNestApplication();
+      configureApplication(app);
       await app.init();
     });
 
@@ -102,6 +104,7 @@ describe("Database Readiness Integration (e2e with PostgreSQL 18)", () => {
         .compile();
 
       app = moduleFixture.createNestApplication();
+      configureApplication(app);
       await app.init();
     });
 

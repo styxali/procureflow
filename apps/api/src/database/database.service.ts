@@ -1,65 +1,46 @@
 // ==============================================================================
 // DatabaseService
 // Encapsulates the single application-wide Prisma/database client lifecycle.
-// Owns lazy connection initialization, runtime ping, and graceful shutdown.
+// Injects DATABASE_CLIENT and owns SELECT 1 ping and graceful shutdown.
 // ==============================================================================
 
-import {
-  Injectable,
-  Inject,
-  Optional,
-  OnApplicationShutdown,
-  OnModuleDestroy,
-} from "@nestjs/common";
-import { createDatabaseClient, Prisma, type DatabaseClient } from "@procureflow/database";
-import { ApiDatabaseConfig, DatabaseConfigError } from "./database.config.js";
-import { DATABASE_CONFIG } from "./database.tokens.js";
+import { Injectable, Inject, OnApplicationShutdown, OnModuleDestroy } from "@nestjs/common";
+import { Prisma, type PrismaClient } from "@procureflow/database";
+import { DATABASE_CLIENT } from "./database.tokens.js";
 
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown, OnModuleDestroy {
-  private client: DatabaseClient | null = null;
+  private isClosed = false;
 
   constructor(
-    @Optional()
-    @Inject(DATABASE_CONFIG)
-    private readonly config?: ApiDatabaseConfig | null,
+    @Inject(DATABASE_CLIENT)
+    private readonly prisma: PrismaClient,
   ) {}
 
   /**
-   * Returns the single authoritative DatabaseClient instance, creating it lazily.
-   * Throws DatabaseConfigError if DATABASE_URL is not configured.
+   * Returns the single application-wide PrismaClient instance.
    */
-  getClient(): DatabaseClient {
-    if (!this.config?.databaseUrl) {
-      throw new DatabaseConfigError("DATABASE_URL is not configured");
-    }
-
-    if (!this.client) {
-      this.client = createDatabaseClient({
-        connectionString: this.config.databaseUrl,
-      });
-    }
-
-    return this.client;
+  getClient(): PrismaClient {
+    return this.prisma;
   }
 
   /**
    * Executes a lightweight SELECT 1 health ping against PostgreSQL.
    */
   async ping(): Promise<void> {
-    const client = this.getClient();
-    await client.prisma.$queryRaw(Prisma.sql`SELECT 1`);
+    await this.prisma.$queryRaw(Prisma.sql`SELECT 1`);
   }
 
   /**
-   * Gracefully shuts down Prisma and the connection pool.
+   * Gracefully shuts down Prisma and the underlying connection pool.
+   * Safe to invoke multiple times across application shutdown hooks.
    */
   async close(): Promise<void> {
-    if (this.client) {
-      const activeClient = this.client;
-      this.client = null;
-      await activeClient.close();
+    if (this.isClosed) {
+      return;
     }
+    this.isClosed = true;
+    await this.prisma.$disconnect();
   }
 
   async onApplicationShutdown(): Promise<void> {

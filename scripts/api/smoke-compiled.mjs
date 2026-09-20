@@ -13,9 +13,51 @@ const mainJs = path.resolve(repoRoot, "apps/api/dist/main.js");
 
 const req = createRequire(path.resolve(repoRoot, "packages/database/package.json"));
 const { PostgreSqlContainer } = req("@testcontainers/postgresql");
+const { Client } = req("pg");
 
 const STARTUP_TIMEOUT_MS = 15000;
 const SHUTDOWN_TIMEOUT_MS = 5000;
+
+function postJson(url, data, timeoutMs = 2000) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(data);
+    const parsedUrl = new URL(url);
+    const postReq = http.request(
+      parsedUrl,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let responseData = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          responseData += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: responseData,
+          });
+        });
+      },
+    );
+
+    postReq.on("error", reject);
+    postReq.on("timeout", () => {
+      postReq.destroy();
+      reject(new Error(`HTTP POST request timed out after ${timeoutMs}ms`));
+    });
+
+    postReq.write(payload);
+    postReq.end();
+  });
+}
 
 function getEphemeralPort() {
   return new Promise((resolve, reject) => {
@@ -103,12 +145,67 @@ export async function runHealthyProcessSmoke() {
   console.log("[smoke-healthy] Starting disposable PostgreSQL 18 container...");
   const container = await new PostgreSqlContainer("postgres:18.6-bookworm")
     .withDatabase("procureflow")
-    .withUsername("procureflow_app")
-    .withPassword("smoke_healthy_pass_123")
+    .withUsername("postgres")
+    .withPassword("super_admin_pass_123")
     .start();
 
-  const postgresUri = container.getConnectionUri();
-  console.log("[smoke-healthy] PostgreSQL container ready.");
+  const host = container.getHost();
+  const dbPort = container.getPort();
+  const adminUri = container.getConnectionUri();
+
+  console.log("[smoke-healthy] Setting up database roles and applying migrations...");
+  const adminClient = new Client({ connectionString: adminUri });
+  await adminClient.connect();
+  try {
+    await adminClient.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'procureflow_owner') THEN
+          CREATE ROLE procureflow_owner NOLOGIN;
+        END IF;
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'procureflow_migrator') THEN
+          CREATE ROLE procureflow_migrator WITH LOGIN PASSWORD 'migrator_pass_123';
+        END IF;
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'procureflow_app') THEN
+          CREATE ROLE procureflow_app WITH LOGIN PASSWORD 'app_pass_123'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+        END IF;
+      END
+      $$;
+
+      GRANT procureflow_owner TO procureflow_migrator;
+      ALTER SCHEMA public OWNER TO procureflow_owner;
+
+      REVOKE ALL ON SCHEMA public FROM PUBLIC;
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+      GRANT USAGE, CREATE ON SCHEMA public TO procureflow_owner;
+      GRANT USAGE, CREATE ON SCHEMA public TO procureflow_migrator;
+      GRANT USAGE ON SCHEMA public TO procureflow_app;
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE procureflow_owner IN SCHEMA public
+        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO procureflow_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE procureflow_owner IN SCHEMA public
+        GRANT USAGE, SELECT ON SEQUENCES TO procureflow_app;
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE procureflow_migrator IN SCHEMA public
+        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO procureflow_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE procureflow_migrator IN SCHEMA public
+        GRANT USAGE, SELECT ON SEQUENCES TO procureflow_app;
+    `);
+
+    const migrationSqlPath = path.resolve(
+      repoRoot,
+      "packages/database/prisma/migrations/20260919000000_init_organizations/migration.sql",
+    );
+    const migrationSql = fs.readFileSync(migrationSqlPath, "utf8");
+    await adminClient.query(migrationSql);
+  } finally {
+    await adminClient.end();
+  }
+
+  const postgresUri = `postgresql://procureflow_app:app_pass_123@${host}:${dbPort}/procureflow`;
+  console.log("[smoke-healthy] PostgreSQL container and schema ready.");
 
   const port = await getEphemeralPort();
   console.log(`[smoke-healthy] Selected ephemeral port: ${port}`);
@@ -179,6 +276,87 @@ export async function runHealthyProcessSmoke() {
       throw new Error(`Unexpected /health/ready body: ${readyRes.body}`);
     }
     console.log("[smoke-healthy] Response body verified:", JSON.stringify(readyBody));
+
+    console.log("[smoke-healthy] Testing POST /v1/organizations (valid creation)...");
+    const createRes = await postJson(`http://127.0.0.1:${port}/v1/organizations`, {
+      name: "Acme Industrial Corp",
+      slug: "acme-industrial",
+    });
+    console.log(`[smoke-healthy] POST /v1/organizations status: ${createRes.statusCode}`);
+    if (createRes.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for POST /v1/organizations, received: ${createRes.statusCode}, body: ${createRes.body}`,
+      );
+    }
+    const createdOrg = JSON.parse(createRes.body);
+    if (
+      !createdOrg.id ||
+      createdOrg.name !== "Acme Industrial Corp" ||
+      createdOrg.slug !== "acme-industrial" ||
+      !createdOrg.createdAt ||
+      !createdOrg.updatedAt
+    ) {
+      throw new Error(`Unexpected POST /v1/organizations response body: ${createRes.body}`);
+    }
+    console.log("[smoke-healthy] Organization created successfully:", JSON.stringify(createdOrg));
+
+    console.log(
+      "[smoke-healthy] Testing POST /v1/organizations with unknown property (forbidden)...",
+    );
+    const unknownPropRes = await postJson(`http://127.0.0.1:${port}/v1/organizations`, {
+      name: "Beta Corp",
+      slug: "beta-corp",
+      injectedField: "malicious",
+    });
+    console.log(`[smoke-healthy] Unknown property status: ${unknownPropRes.statusCode}`);
+    if (unknownPropRes.statusCode !== 400) {
+      throw new Error(
+        `Expected HTTP 400 for unknown property, received: ${unknownPropRes.statusCode}`,
+      );
+    }
+
+    console.log("[smoke-healthy] Testing POST /v1/organizations with duplicate slug (conflict)...");
+    const duplicateRes = await postJson(`http://127.0.0.1:${port}/v1/organizations`, {
+      name: "Acme Duplicate",
+      slug: "acme-industrial",
+    });
+    console.log(`[smoke-healthy] Duplicate slug status: ${duplicateRes.statusCode}`);
+    if (duplicateRes.statusCode !== 409) {
+      throw new Error(`Expected HTTP 409 for duplicate slug, received: ${duplicateRes.statusCode}`);
+    }
+    const duplicateBody = JSON.parse(duplicateRes.body);
+    if (!duplicateBody.message || !duplicateBody.message.includes("acme-industrial")) {
+      throw new Error(`Expected conflict message referencing slug, received: ${duplicateRes.body}`);
+    }
+
+    console.log("[smoke-healthy] Testing version-neutral health and unversioned routes...");
+    const liveHealthRes = await fetchJson(`http://127.0.0.1:${port}/health/live`, 2000);
+    if (liveHealthRes.statusCode !== 200) {
+      throw new Error(`Expected HTTP 200 for /health/live, received: ${liveHealthRes.statusCode}`);
+    }
+
+    const versionedHealthRes = await fetchJson(`http://127.0.0.1:${port}/v1/health/live`, 2000);
+    console.log(
+      `[smoke-healthy] GET /v1/health/live status (expecting 404): ${versionedHealthRes.statusCode}`,
+    );
+    if (versionedHealthRes.statusCode !== 404) {
+      throw new Error(
+        `Expected HTTP 404 for /v1/health/live, received: ${versionedHealthRes.statusCode}`,
+      );
+    }
+
+    const unversionedOrgRes = await postJson(`http://127.0.0.1:${port}/organizations`, {
+      name: "No Version",
+      slug: "no-version",
+    });
+    console.log(
+      `[smoke-healthy] POST /organizations status (expecting 404): ${unversionedOrgRes.statusCode}`,
+    );
+    if (unversionedOrgRes.statusCode !== 404) {
+      throw new Error(
+        `Expected HTTP 404 for /organizations, received: ${unversionedOrgRes.statusCode}`,
+      );
+    }
 
     console.log("[smoke-healthy] Sending SIGTERM to child process...");
     const exitPromise = new Promise((resolve, reject) => {
