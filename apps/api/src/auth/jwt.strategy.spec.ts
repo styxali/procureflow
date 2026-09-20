@@ -33,8 +33,20 @@ describe("JwtStrategy", () => {
     expect(principal.authIssuer).toBe(validPayload.iss);
     expect(principal.authSubject).toBe(validPayload.sub);
     expect(principal.email).toBe("alice@example.com");
+    expect(principal.emailVerified).toBe(false);
     expect(principal.displayName).toBe("Alice User");
     expect(principal.preferredUsername).toBe("alice");
+  });
+
+  it("handles email_verified true and false and non-boolean values", () => {
+    const p1 = strategy.validate({ ...validPayload, email_verified: true });
+    expect(p1.emailVerified).toBe(true);
+
+    const p2 = strategy.validate({ ...validPayload, email_verified: false });
+    expect(p2.emailVerified).toBe(false);
+
+    const p3 = strategy.validate({ ...validPayload, email_verified: "true" });
+    expect(p3.emailVerified).toBe(false);
   });
 
   it("accepts aud when aud is an array containing the configured audience", () => {

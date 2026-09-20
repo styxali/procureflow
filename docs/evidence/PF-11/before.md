@@ -1,13 +1,9 @@
-# PF-11 Starting State
+# PF-11 Baseline Architecture (Before)
 
-- Captured: 2026-09-20T21:32:19Z
-- Base main SHA: c2893d71bafa3916b6da532864e0525725f2836d
-- Branch SHA: c2893d71bafa3916b6da532864e0525725f2836d
-- Node: v25.6.0
-- pnpm: 11.15.1
-- PF-10 is merged and post-merge verified.
-- Authenticated Supplier create/list routes exist.
-- OWNER and MEMBER currently have the same Supplier capabilities.
-- OIDC authentication, internal users, memberships, tenant access, and forced RLS already exist.
-- No invitation lifecycle or operation-level organization permission service exists yet.
-- Historical Step 11 is design input; current repository versions, role names, UUID/timestamp conventions, and CI contracts are authoritative.
+## Prior State (PF-10)
+Prior to PF-11:
+1. **Unconstrained Member Capabilities:** All authenticated members of an organization held identical privileges. Both `OWNER` and `MEMBER` roles could execute `create` and `list` operations on suppliers (`POST /v1/organizations/:id/suppliers` and `GET /v1/organizations/:id/suppliers`).
+2. **Direct Tenant Gateway Persistence:** `PrismaSupplierRepository` delegated directly to `TenantAccessService.run()`. It checked membership existence for `(organizationId, user.id)` but had no concept of organization-level permissions or role distinction.
+3. **No Invitation Lifecycle:** Adding a new member to an organization required manual database insertion or test fixture manipulation. No public API existed to invite users or claim memberships.
+4. **OIDC Identity Claims:** While `JwtStrategy` extracted `email`, it did not validate or expose `email_verified`, nor did database transactions track verified email context.
+5. **Database Schema:** The database lacked an `organization_invitations` table, corresponding RLS policies, and partial indexes for active invitation management.

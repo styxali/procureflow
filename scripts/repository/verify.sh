@@ -1557,13 +1557,13 @@ if os.path.exists(list_dto_path):
 else:
     errors.append("list-suppliers-query.dto.ts is missing")
 
-# 6. TenantAccessService used by Prisma Supplier Repository & explicit organizationId predicate
+# 6. OrganizationAuthorizationService used by Prisma Supplier Repository & explicit organizationId predicate
 repo_impl_path = os.path.join(suppliers_dir, "infrastructure/prisma-supplier.repository.ts")
 if os.path.exists(repo_impl_path):
     with open(repo_impl_path, "r", encoding="utf-8") as f:
         repo_content = f.read()
-    if "TenantAccessService" not in repo_content or "tenantAccessService.run" not in repo_content:
-        errors.append("PrismaSupplierRepository must execute queries through TenantAccessService")
+    if "OrganizationAuthorizationService" not in repo_content or "authorizationService.run" not in repo_content:
+        errors.append("PrismaSupplierRepository must execute queries through OrganizationAuthorizationService")
     if "organizationId" not in repo_content:
         errors.append("PrismaSupplierRepository must include explicit organizationId predicate")
     if "DATABASE_CLIENT" in repo_content:
@@ -1642,9 +1642,159 @@ if errors:
 else:
     print("[PASS] PF-10 Authenticated Tenant Supplier APIs invariants satisfied.")
 EOF
+if [ $? -ne 0 ]; then
+  FAILED=1
+fi
 
 # ------------------------------------------------------------------------------
-# 14. Final Decision
+# 14. PF-11 Organization Authorization and Membership Invitations Invariants
+# ------------------------------------------------------------------------------
+echo "--- Checking PF-11 Organization Authorization and Invitations invariants ---"
+python3 - << 'EOF'
+import os
+import re
+import sys
+
+repo_root = os.getcwd()
+errors = []
+
+# 1. Required Architecture and Evidence Documents
+required_docs = [
+    "docs/adr/0011-authorize-organization-actions-and-use-opaque-invitations.md",
+    "docs/guides/organization-membership-invitations.md",
+    "docs/runbooks/invitation-token-exposure.md",
+    "docs/evidence/PF-11/before.md",
+    "docs/evidence/PF-11/issue.md",
+    "docs/evidence/PF-11/red.md",
+    "docs/evidence/PF-11/implementation-notes.md",
+    "docs/evidence/PF-11/migration-review.md",
+    "docs/evidence/PF-11/permission-matrix-proof.md",
+    "docs/evidence/PF-11/invitation-token-proof.md",
+    "docs/evidence/PF-11/invitation-rls-proof.md",
+    "docs/evidence/PF-11/verified-email-proof.md",
+    "docs/evidence/PF-11/single-use-proof.md",
+    "docs/evidence/PF-11/concurrency-proof.md",
+    "docs/evidence/PF-11/supplier-authorization-proof.md",
+    "docs/evidence/PF-11/oidc-integration-proof.md",
+    "docs/evidence/PF-11/compiled-smoke-proof.md",
+    "docs/evidence/PF-11/test-results.md",
+    "docs/evidence/PF-11/review-findings.md",
+    "docs/evidence/PF-11/finding-resolution.md",
+    "docs/evidence/PF-11/limitations.md",
+]
+
+for doc in required_docs:
+    p = os.path.join(repo_root, doc)
+    if not os.path.isfile(p):
+        errors.append(f"Required PF-11 document missing: {doc}")
+
+# 2. Authorization and Memberships Modules
+authz_dir = os.path.join(repo_root, "apps/api/src/authorization")
+memberships_dir = os.path.join(repo_root, "apps/api/src/memberships")
+
+if not os.path.isdir(authz_dir):
+    errors.append("Authorization module directory missing: apps/api/src/authorization")
+if not os.path.isdir(memberships_dir):
+    errors.append("Memberships module directory missing: apps/api/src/memberships")
+
+# 3. Exact Permission Matrix
+perm_file = os.path.join(authz_dir, "domain/organization-permission.ts")
+if os.path.exists(perm_file):
+    with open(perm_file, "r", encoding="utf-8") as f:
+        perm_content = f.read()
+    if "SupplierRead" not in perm_content or "SupplierCreate" not in perm_content or "MembershipInvite" not in perm_content:
+        errors.append("organization-permission.ts must define exact permissions: SupplierRead, SupplierCreate, MembershipInvite")
+    if "return permission === OrganizationPermission.SupplierRead;" not in perm_content:
+        errors.append("MEMBER role must only possess SupplierRead permission")
+else:
+    errors.append("organization-permission.ts is missing")
+
+# 4. Cryptographic Token Invariants (32 random bytes, 43 chars Base64URL, 64 chars SHA-256)
+token_file = os.path.join(memberships_dir, "domain/invitation-token.ts")
+if os.path.exists(token_file):
+    with open(token_file, "r", encoding="utf-8") as f:
+        token_content = f.read()
+    if "randomBytes(32)" not in token_content:
+        errors.append("invitation-token.ts must generate 32 random bytes (256 bits entropy)")
+    if "base64url" not in token_content:
+        errors.append("invitation-token.ts must encode plaintext token as base64url")
+    if "sha256" not in token_content:
+        errors.append("invitation-token.ts must compute sha256 digest")
+else:
+    errors.append("invitation-token.ts is missing")
+
+# 5. Schema & Migration Invariants (uuidv7, no plaintext token, partial active unique index, RLS ENABLE + FORCE)
+schema_file = os.path.join(repo_root, "packages/database/prisma/schema.prisma")
+if os.path.exists(schema_file):
+    with open(schema_file, "r", encoding="utf-8") as f:
+        schema_content = f.read()
+    if "model OrganizationInvitation" not in schema_content:
+        errors.append("schema.prisma must declare OrganizationInvitation model")
+    if "tokenHash" not in schema_content:
+        errors.append("schema.prisma must include tokenHash field in OrganizationInvitation")
+    if re.search(r'^\s+token\s+String', schema_content, re.MULTILINE):
+        errors.append("schema.prisma must NEVER define a plaintext token field")
+    if "@updatedAt" in schema_content:
+        errors.append("schema.prisma must not use Prisma @updatedAt")
+
+migration_file = os.path.join(repo_root, "packages/database/prisma/migrations/20260923000000_add_organization_invitations/migration.sql")
+if os.path.exists(migration_file):
+    with open(migration_file, "r", encoding="utf-8") as f:
+        mig_content = f.read()
+    if "ENABLE ROW LEVEL SECURITY" not in mig_content or "FORCE ROW LEVEL SECURITY" not in mig_content:
+        errors.append("Migration must ENABLE and FORCE ROW LEVEL SECURITY on organization_invitations")
+    if "organization_invitations_active_email_key" not in mig_content:
+        errors.append("Migration must create organization_invitations_active_email_key partial unique index")
+    if "DELETE ON \"organization_invitations\"" in mig_content:
+        errors.append("Migration must NOT grant DELETE on organization_invitations to procureflow_app")
+    if "RESET ROLE;" not in mig_content:
+        errors.append("Migration must execute RESET ROLE;")
+else:
+    errors.append("20260923000000_add_organization_invitations/migration.sql is missing")
+
+# 6. No Invitation List / Revoke / Member Admin Endpoints (Strict Scope)
+org_inv_ctrl = os.path.join(memberships_dir, "presentation/organization-invitations.controller.ts")
+accept_inv_ctrl = os.path.join(memberships_dir, "presentation/accept-invitations.controller.ts")
+for ctrl_path, name in [(org_inv_ctrl, "OrganizationInvitationsController"), (accept_inv_ctrl, "AcceptInvitationsController")]:
+    if os.path.exists(ctrl_path):
+        with open(ctrl_path, "r", encoding="utf-8") as f:
+            c = f.read()
+        if "@Get" in c or "@Delete" in c or "@Patch" in c or "@Put" in c:
+            errors.append(f"{name} must NOT define GET, DELETE, PATCH, or PUT routes (out-of-scope)")
+    else:
+        errors.append(f"{name} is missing")
+
+# 7. No Business Role Dependency on OIDC Claims
+jwt_file = os.path.join(repo_root, "apps/api/src/auth/jwt.strategy.ts")
+if os.path.exists(jwt_file):
+    with open(jwt_file, "r", encoding="utf-8") as f:
+        jwt_content = f.read()
+    if "realm_access" in jwt_content or "resource_access" in jwt_content:
+        errors.append("JwtStrategy must NOT inspect realm_access or resource_access for business authorization")
+else:
+    errors.append("jwt.strategy.ts is missing")
+
+# 8. Generated Prisma output is untracked
+gitignore_file = os.path.join(repo_root, ".gitignore")
+if os.path.exists(gitignore_file):
+    with open(gitignore_file, "r", encoding="utf-8") as f:
+        gi = f.read()
+    if "packages/database/src/generated/" not in gi and "src/generated/" not in gi:
+        errors.append(".gitignore must ignore generated Prisma client output")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] PF-11 Organization Authorization and Membership Invitations invariants satisfied.")
+EOF
+if [ $? -ne 0 ]; then
+  FAILED=1
+fi
+
+# ------------------------------------------------------------------------------
+# 15. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

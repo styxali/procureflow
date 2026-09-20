@@ -1,14 +1,15 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { Prisma, OrganizationMembershipRequiredError } from "@procureflow/database";
 import { PrismaSupplierRepository } from "./prisma-supplier.repository.js";
-import { TenantAccessService } from "../../tenancy/tenant-access.service.js";
+import { OrganizationAuthorizationService } from "../../authorization/application/organization-authorization.service.js";
+import { OrganizationPermission } from "../../authorization/domain/organization-permission.js";
 import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
 
 describe("PrismaSupplierRepository", () => {
   let repository: PrismaSupplierRepository;
-  let mockTenantAccessService: { run: jest.Mock };
+  let mockAuthorizationService: { run: jest.Mock };
 
   const mockPrincipal = new AuthenticatedPrincipal({
     authIssuer: "https://auth.example.com",
@@ -18,7 +19,7 @@ describe("PrismaSupplierRepository", () => {
   const orgId = "0191eb5a-3c22-7901-8fb5-03716d654321";
 
   beforeEach(async () => {
-    mockTenantAccessService = {
+    mockAuthorizationService = {
       run: jest.fn(),
     };
 
@@ -26,8 +27,8 @@ describe("PrismaSupplierRepository", () => {
       providers: [
         PrismaSupplierRepository,
         {
-          provide: TenantAccessService,
-          useValue: mockTenantAccessService,
+          provide: OrganizationAuthorizationService,
+          useValue: mockAuthorizationService,
         },
       ],
     }).compile();
@@ -53,9 +54,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       const result = await repository.create(
@@ -67,9 +72,10 @@ describe("PrismaSupplierRepository", () => {
         mockPrincipal,
       );
 
-      expect(mockTenantAccessService.run).toHaveBeenCalledWith(
+      expect(mockAuthorizationService.run).toHaveBeenCalledWith(
         mockPrincipal,
         orgId,
+        OrganizationPermission.SupplierCreate,
         expect.any(Function),
       );
       expect(mockTx.supplier.create).toHaveBeenCalledWith({
@@ -105,9 +111,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       await expect(
@@ -137,9 +147,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       await expect(
@@ -169,9 +183,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       await expect(
@@ -194,9 +212,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       await expect(
@@ -212,7 +234,7 @@ describe("PrismaSupplierRepository", () => {
     });
 
     it("maps OrganizationMembershipRequiredError to OrganizationAccessDeniedError", async () => {
-      mockTenantAccessService.run.mockRejectedValue(
+      mockAuthorizationService.run.mockRejectedValue(
         new OrganizationMembershipRequiredError(orgId, "user-123"),
       );
 
@@ -257,9 +279,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       const result = await repository.list(
@@ -270,9 +296,10 @@ describe("PrismaSupplierRepository", () => {
         mockPrincipal,
       );
 
-      expect(mockTenantAccessService.run).toHaveBeenCalledWith(
+      expect(mockAuthorizationService.run).toHaveBeenCalledWith(
         mockPrincipal,
         orgId,
+        OrganizationPermission.SupplierRead,
         expect.any(Function),
       );
       expect(mockTx.supplier.findMany).toHaveBeenCalledWith({
@@ -297,9 +324,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       const result = await repository.list(
@@ -365,9 +396,13 @@ describe("PrismaSupplierRepository", () => {
         },
       };
 
-      mockTenantAccessService.run.mockImplementation(
-        (_principal: unknown, _orgId: unknown, operation: (tx: unknown) => Promise<unknown>) =>
-          operation(mockTx),
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx }),
       );
 
       const result = await repository.list(
@@ -386,7 +421,7 @@ describe("PrismaSupplierRepository", () => {
     });
 
     it("maps OrganizationMembershipRequiredError during list to OrganizationAccessDeniedError", async () => {
-      mockTenantAccessService.run.mockRejectedValue(
+      mockAuthorizationService.run.mockRejectedValue(
         new OrganizationMembershipRequiredError(orgId, "user-123"),
       );
 
@@ -403,7 +438,7 @@ describe("PrismaSupplierRepository", () => {
 
     it("rethrows unknown errors during list", async () => {
       const genericError = new Error("Database timeout");
-      mockTenantAccessService.run.mockRejectedValue(genericError);
+      mockAuthorizationService.run.mockRejectedValue(genericError);
 
       await expect(
         repository.list(

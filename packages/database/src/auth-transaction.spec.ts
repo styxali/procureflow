@@ -132,8 +132,8 @@ describe("auth-transaction unit tests", () => {
 
       expect(result).toBe("auth-op-result");
       expect(mockTransaction).toHaveBeenCalledTimes(1);
-      // Query raw called twice: once for issuer/subject, once for user_id
-      expect(mockQueryRaw).toHaveBeenCalledTimes(2);
+      // Query raw called 3 times: issuer/subject, user_id, verified_email
+      expect(mockQueryRaw).toHaveBeenCalledTimes(3);
       expect(mockUpsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -145,6 +145,85 @@ describe("auth-transaction unit tests", () => {
         }),
       );
       expect(operation).toHaveBeenCalledWith(mockTx, mockUser);
+    });
+
+    it("sets app.current_verified_email when emailVerified is true and email present", async () => {
+      const mockUser: User = {
+        id: "01923456-789a-7bc0-8def-0123456789ab",
+        authIssuer: "https://auth.example.com",
+        authSubject: "sub-123",
+        email: "User@Example.COM",
+        displayName: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      const mockQueryRaw = jest.fn().mockResolvedValue([]);
+      const mockTx = {
+        $queryRaw: mockQueryRaw,
+        user: { upsert: jest.fn().mockResolvedValue(mockUser) },
+      } as unknown as Prisma.TransactionClient;
+
+      const mockPrisma = {
+        $transaction: jest
+          .fn()
+          .mockImplementation(async (cb: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+            cb(mockTx),
+          ),
+      } as unknown as PrismaClient;
+
+      await runInAuthenticatedTransaction(
+        mockPrisma,
+        {
+          authIssuer: "https://auth.example.com",
+          authSubject: "sub-123",
+          email: " User@Example.COM ",
+          emailVerified: true,
+        },
+        () => Promise.resolve("ok"),
+      );
+
+      // Verify set_config called 3 times
+      expect(mockQueryRaw).toHaveBeenCalledTimes(3);
+    });
+
+    it("sets empty app.current_verified_email when emailVerified is false or missing", async () => {
+      const mockUser: User = {
+        id: "01923456-789a-7bc0-8def-0123456789ab",
+        authIssuer: "https://auth.example.com",
+        authSubject: "sub-123",
+        email: "user@example.com",
+        displayName: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      const mockQueryRaw = jest.fn().mockResolvedValue([]);
+      const mockTx = {
+        $queryRaw: mockQueryRaw,
+        user: { upsert: jest.fn().mockResolvedValue(mockUser) },
+      } as unknown as Prisma.TransactionClient;
+
+      const mockPrisma = {
+        $transaction: jest
+          .fn()
+          .mockImplementation(async (cb: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+            cb(mockTx),
+          ),
+      } as unknown as PrismaClient;
+
+      await runInAuthenticatedTransaction(
+        mockPrisma,
+        {
+          authIssuer: "https://auth.example.com",
+          authSubject: "sub-123",
+          email: "user@example.com",
+          emailVerified: false,
+        },
+        () => Promise.resolve("ok"),
+      );
+
+      expect(mockQueryRaw).toHaveBeenCalledTimes(3);
     });
 
     it("unwraps client when passed a DatabaseClient object containing prisma", async () => {
@@ -263,8 +342,8 @@ describe("auth-transaction unit tests", () => {
           },
         },
       });
-      // 3 query raw calls: auth_issuer/subject, current_user_id, current_organization_id
-      expect(mockQueryRaw).toHaveBeenCalledTimes(3);
+      // 4 query raw calls: auth_issuer/subject, current_user_id, verified_email, current_organization_id
+      expect(mockQueryRaw).toHaveBeenCalledTimes(4);
       expect(operation).toHaveBeenCalledWith(mockTx, {
         user: mockUser,
         membership: mockMembership,
@@ -310,8 +389,22 @@ describe("auth-transaction unit tests", () => {
       ).rejects.toThrow(OrganizationMembershipRequiredError);
 
       expect(operation).not.toHaveBeenCalled();
-      // Only 2 queries executed (issuer/subject, and user_id). The 3rd query (organization_id) was NEVER executed!
-      expect(mockQueryRaw).toHaveBeenCalledTimes(2);
+      // 3 queries executed (issuer/subject, user_id, verified_email). The 4th query (organization_id) was NEVER executed!
+      expect(mockQueryRaw).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe("setTransactionLocalInvitationId", () => {
+    it("executes set_config for app.current_invitation_id with is_local=true", async () => {
+      const mockQueryRaw = jest.fn().mockResolvedValue([]);
+      const mockTx = {
+        $queryRaw: mockQueryRaw,
+      } as unknown as Prisma.TransactionClient;
+
+      const { setTransactionLocalInvitationId } = await import("./auth-transaction.js");
+      await setTransactionLocalInvitationId(mockTx, "invitation-uuid-123");
+
+      expect(mockQueryRaw).toHaveBeenCalledTimes(1);
     });
   });
 });

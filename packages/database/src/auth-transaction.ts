@@ -17,6 +17,7 @@ export interface AuthenticatedIdentity {
   readonly authIssuer: string;
   readonly authSubject: string;
   readonly email?: string | null;
+  readonly emailVerified?: boolean | null;
   readonly displayName?: string | null;
 }
 
@@ -113,9 +114,32 @@ export async function runInAuthenticatedTransaction<T>(
     // 3. Set transaction-local current_user_id
     await tx.$queryRaw(Prisma.sql`SELECT set_config('app.current_user_id', ${user.id}, true)`);
 
-    // 4. Execute operation using the transaction client
+    // 4. Set transaction-local current_verified_email (fail-closed if unverified or missing)
+    const isVerified = identity.emailVerified === true;
+    const verifiedEmail =
+      isVerified && typeof identity.email === "string" && identity.email.trim().length > 0
+        ? identity.email.trim().toLowerCase()
+        : "";
+
+    await tx.$queryRaw(
+      Prisma.sql`SELECT set_config('app.current_verified_email', ${verifiedEmail}, true)`,
+    );
+
+    // 5. Execute operation using the transaction client
     return await operation(tx, user);
   }, options);
+}
+
+/**
+ * Sets transaction-local app.current_invitation_id during membership invitation acceptance.
+ */
+export async function setTransactionLocalInvitationId(
+  tx: Prisma.TransactionClient,
+  invitationId: string,
+): Promise<void> {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT set_config('app.current_invitation_id', ${invitationId}, true)`,
+  );
 }
 
 /**

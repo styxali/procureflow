@@ -568,8 +568,8 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
     });
   });
 
-  describe("C. Role Authorization: MEMBER Can Both Create and List", () => {
-    it("22. Charlie as MEMBER can create and list suppliers in Organization A", async () => {
+  describe("C. Role Authorization: MEMBER Can List But Cannot Create", () => {
+    it("22. Charlie as MEMBER receives 403 on create, Alice as OWNER creates, and Charlie lists (200)", async () => {
       // 1. Provision Charlie as internal user and add membership to Org A
       const charlieUser = await adminPrisma.prisma.user.create({
         data: {
@@ -588,17 +588,28 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
         },
       });
 
-      // 2. Charlie creates supplier in Org A
-      const createRes = await request(httpServer)
+      // 2. Charlie as MEMBER attempts to create supplier in Org A -> 403 Forbidden
+      const memberCreateRes = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${charlieToken}`)
+        .send({ code: "charlie-denied", name: "Charlie Denied" });
+
+      expect(memberCreateRes.status).toBe(403);
+      const memberBody = memberCreateRes.body as Record<string, unknown>;
+      expect(memberBody.error).toBe("Forbidden");
+      expect(memberBody.message).toBe("Insufficient organization permission.");
+
+      // 3. Alice as OWNER creates supplier in Org A
+      const createRes = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
         .send({ code: "charlie-fasteners", name: "Charlie Fasteners" });
 
       expect(createRes.status).toBe(201);
       const createBody = createRes.body as SupplierResponseBody;
       expect(createBody.code).toBe("charlie-fasteners");
 
-      // 3. Charlie lists suppliers in Org A
+      // 4. Charlie as MEMBER lists suppliers in Org A -> 200 OK
       const listRes = await request(httpServer)
         .get(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${charlieToken}`);

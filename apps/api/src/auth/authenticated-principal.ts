@@ -7,6 +7,7 @@ export interface AuthenticatedPrincipalProps {
   readonly authIssuer: string;
   readonly authSubject: string;
   readonly email?: string | null;
+  readonly emailVerified?: boolean | null;
   readonly displayName?: string | null;
   readonly preferredUsername?: string | null;
 }
@@ -15,6 +16,7 @@ export class AuthenticatedPrincipal {
   public readonly authIssuer: string;
   public readonly authSubject: string;
   public readonly email: string | null;
+  public readonly emailVerified: boolean;
   public readonly displayName: string | null;
   public readonly preferredUsername: string | null;
 
@@ -29,6 +31,7 @@ export class AuthenticatedPrincipal {
     this.authIssuer = props.authIssuer.trim();
     this.authSubject = props.authSubject.trim();
     this.email = props.email ?? null;
+    this.emailVerified = props.emailVerified === true;
     this.displayName = props.displayName ?? null;
     this.preferredUsername = props.preferredUsername ?? null;
   }

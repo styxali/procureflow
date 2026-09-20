@@ -10,6 +10,8 @@ import { TenancyModule } from "./tenancy/tenancy.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { SuppliersModule } from "./suppliers/suppliers.module.js";
+import { AuthorizationModule } from "./authorization/authorization.module.js";
+import { MembershipsModule } from "./memberships/memberships.module.js";
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { SuppliersModule } from "./suppliers/suppliers.module.js";
     HealthModule,
     OrganizationsModule,
     SuppliersModule,
+    AuthorizationModule,
+    MembershipsModule,
   ],
 })
 export class AppModule {}

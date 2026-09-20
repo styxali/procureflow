@@ -7,6 +7,7 @@
 
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { AuthorizationModule } from "../authorization/authorization.module.js";
 import { TenancyModule } from "../tenancy/tenancy.module.js";
 import { CreateSupplierService } from "./application/create-supplier.service.js";
 import { ListSuppliersService } from "./application/list-suppliers.service.js";
@@ -15,7 +16,7 @@ import { PrismaSupplierRepository } from "./infrastructure/prisma-supplier.repos
 import { SuppliersController } from "./presentation/suppliers.controller.js";
 
 @Module({
-  imports: [AuthModule, TenancyModule],
+  imports: [AuthModule, TenancyModule, AuthorizationModule],
   controllers: [SuppliersController],
   providers: [
     CreateSupplierService,

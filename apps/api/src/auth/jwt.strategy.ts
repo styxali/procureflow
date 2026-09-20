@@ -18,6 +18,7 @@ export interface RawJwtPayload {
   aud?: unknown;
   exp?: unknown;
   email?: unknown;
+  email_verified?: unknown;
   name?: unknown;
   preferred_username?: unknown;
 }
@@ -79,10 +80,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         ? raw.preferred_username.trim()
         : null;
 
+    const emailVerified = raw.email_verified === true;
+
     return new AuthenticatedPrincipal({
       authIssuer: raw.iss,
       authSubject: raw.sub,
       email,
+      emailVerified,
       displayName,
       preferredUsername,
     });
