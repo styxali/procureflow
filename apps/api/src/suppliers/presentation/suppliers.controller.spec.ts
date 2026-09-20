@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpStatus,
   NotFoundException,
 } from "@nestjs/common";
@@ -11,6 +12,8 @@ import { ListSuppliersService } from "../application/list-suppliers.service.js";
 import { Supplier } from "../domain/supplier.entity.js";
 import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
+import { OrganizationPermissionDeniedError } from "../../authorization/domain/organization-permission-denied.error.js";
+import { OrganizationPermission } from "../../authorization/domain/organization-permission.js";
 import { encodeSupplierCursor } from "../infrastructure/supplier-cursor.codec.js";
 import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 
@@ -85,6 +88,31 @@ describe("SuppliersController", () => {
           statusCode: HttpStatus.CONFLICT,
           error: "Conflict",
           message: "Supplier code already exists.",
+        }),
+      );
+    });
+
+    it("translates OrganizationPermissionDeniedError to HTTP 403 ForbiddenException", async () => {
+      mockCreateService.execute.mockRejectedValue(
+        new OrganizationPermissionDeniedError(
+          orgId,
+          mockPrincipal.authSubject,
+          "MEMBER",
+          OrganizationPermission.SupplierCreate,
+        ),
+      );
+
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+        ),
+      ).rejects.toThrow(
+        new ForbiddenException({
+          statusCode: HttpStatus.FORBIDDEN,
+          error: "Forbidden",
+          message: "Insufficient organization permission.",
         }),
       );
     });
@@ -214,6 +242,25 @@ describe("SuppliersController", () => {
           statusCode: HttpStatus.BAD_REQUEST,
           error: "Bad Request",
           message: "Invalid supplier cursor.",
+        }),
+      );
+    });
+
+    it("translates OrganizationPermissionDeniedError to HTTP 403 during listing", async () => {
+      mockListService.execute.mockRejectedValue(
+        new OrganizationPermissionDeniedError(
+          orgId,
+          mockPrincipal.authSubject,
+          "MEMBER",
+          OrganizationPermission.SupplierRead,
+        ),
+      );
+
+      await expect(controller.list(orgId, { limit: 20 }, mockPrincipal)).rejects.toThrow(
+        new ForbiddenException({
+          statusCode: HttpStatus.FORBIDDEN,
+          error: "Forbidden",
+          message: "Insufficient organization permission.",
         }),
       );
     });

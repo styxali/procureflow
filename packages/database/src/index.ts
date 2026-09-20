@@ -39,6 +39,7 @@ export {
   type AuthenticatedTransactionOptions,
   type AuthorizedTenantContext,
   type DatabaseClientLike,
+  setTransactionLocalInvitationId,
 } from "./auth-transaction.js";
 
 export {
@@ -49,4 +50,5 @@ export {
   type Supplier,
   type User,
   type OrganizationMembership,
+  type OrganizationInvitation,
 } from "./generated/prisma/client.js";

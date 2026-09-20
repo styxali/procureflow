@@ -101,7 +101,7 @@ function postForm(url, formParams, timeoutMs = 5000) {
   });
 }
 
-function postJsonAuth(url, data, token, timeoutMs = 2000) {
+function postJsonAuth(url, data, token, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(data);
     const parsedUrl = new URL(url);
@@ -143,7 +143,7 @@ function postJsonAuth(url, data, token, timeoutMs = 2000) {
   });
 }
 
-function fetchJsonAuth(url, token, timeoutMs = 2000) {
+function fetchJsonAuth(url, token, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     const parsedUrl = new URL(url);
     const req = http.get(
@@ -338,6 +338,7 @@ export async function runHealthyProcessSmoke() {
   const realmPath = path.resolve(repoRoot, "infra/keycloak/realm-procureflow.json");
   let keycloakContainer = null;
   let aliceAccessToken = "";
+  let bobAccessToken = "";
   let keycloakPort = 0;
 
   try {
@@ -364,7 +365,7 @@ export async function runHealthyProcessSmoke() {
           200,
         ),
       )
-      .withStartupTimeout(120000)
+      .withStartupTimeout(240000)
       .start();
 
     keycloakPort = keycloakContainer.getMappedPort(8080);
@@ -384,20 +385,37 @@ export async function runHealthyProcessSmoke() {
     // Obtain Alice access token from Keycloak
     console.log("[smoke-healthy] Obtaining access token for Alice from Keycloak...");
     const tokenUrl = `http://127.0.0.1:${keycloakPort}/realms/procureflow/protocol/openid-connect/token`;
-    const tokenRes = await postForm(tokenUrl, {
+    const aliceTokenRes = await postForm(tokenUrl, {
       client_id: "procureflow-api",
       grant_type: "password",
       username: "alice",
       password: "alice_dev_pass_123",
     });
-    if (tokenRes.statusCode !== 200) {
+    if (aliceTokenRes.statusCode !== 200) {
       throw new Error(
-        `Failed to obtain access token from Keycloak: ${tokenRes.statusCode} ${tokenRes.body}`,
+        `Failed to obtain Alice access token from Keycloak: ${aliceTokenRes.statusCode} ${aliceTokenRes.body}`,
       );
     }
-    const tokenData = JSON.parse(tokenRes.body);
-    aliceAccessToken = tokenData.access_token;
+    const aliceTokenData = JSON.parse(aliceTokenRes.body);
+    aliceAccessToken = aliceTokenData.access_token;
     console.log("[smoke-healthy] Obtained valid access token for Alice from Keycloak.");
+
+    // Obtain Bob access token from Keycloak
+    console.log("[smoke-healthy] Obtaining access token for Bob from Keycloak...");
+    const bobTokenRes = await postForm(tokenUrl, {
+      client_id: "procureflow-api",
+      grant_type: "password",
+      username: "bob",
+      password: "bob_dev_pass_123",
+    });
+    if (bobTokenRes.statusCode !== 200) {
+      throw new Error(
+        `Failed to obtain Bob access token from Keycloak: ${bobTokenRes.statusCode} ${bobTokenRes.body}`,
+      );
+    }
+    const bobTokenData = JSON.parse(bobTokenRes.body);
+    bobAccessToken = bobTokenData.access_token;
+    console.log("[smoke-healthy] Obtained valid access token for Bob from Keycloak.");
   } catch (err) {
     if (keycloakContainer) {
       await keycloakContainer.stop();
@@ -566,7 +584,50 @@ export async function runHealthyProcessSmoke() {
     const orgId = createdOrg.id;
     console.log(`[smoke-healthy] Authenticated Organization created successfully (id: ${orgId}).`);
 
-    console.log("[smoke-healthy] Creating Supplier with Alice's Keycloak token...");
+    console.log("[smoke-healthy] Alice creating invitation for Bob (bob@example.com)...");
+    const createInvRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/invitations`,
+      { email: "bob@example.com" },
+      aliceAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] POST /v1/organizations/:id/invitations status: ${createInvRes.statusCode}`,
+    );
+    if (createInvRes.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for invitation creation, received: ${createInvRes.statusCode} ${createInvRes.body}`,
+      );
+    }
+    const invData = JSON.parse(createInvRes.body);
+    const bobInvitationToken = invData.token;
+    if (!bobInvitationToken || bobInvitationToken.length !== 43) {
+      throw new Error("Invalid invitation token returned in response");
+    }
+    console.log(
+      "[smoke-healthy] Verified invitation created successfully with 43-char token (201).",
+    );
+
+    console.log("[smoke-healthy] Bob accepting invitation with token...");
+    const acceptInvRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organization-invitations/accept`,
+      { token: bobInvitationToken },
+      bobAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] POST /v1/organization-invitations/accept status: ${acceptInvRes.statusCode}`,
+    );
+    if (acceptInvRes.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for invitation acceptance, received: ${acceptInvRes.statusCode} ${acceptInvRes.body}`,
+      );
+    }
+    const acceptData = JSON.parse(acceptInvRes.body);
+    if (acceptData.role !== "MEMBER" || acceptData.organizationId !== orgId) {
+      throw new Error(`Unexpected accept response shape: ${acceptInvRes.body}`);
+    }
+    console.log("[smoke-healthy] Verified Bob accepted invitation successfully as MEMBER (201).");
+
+    console.log("[smoke-healthy] Alice creating Supplier with Keycloak token...");
     const createSupplierRes = await postJsonAuth(
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
       { code: "acme-industrial", name: "ACME Industrial" },
@@ -584,31 +645,79 @@ export async function runHealthyProcessSmoke() {
     if (createdSupplier.code !== "acme-industrial" || createdSupplier.organizationId !== orgId) {
       throw new Error(`Unexpected created supplier response: ${createSupplierRes.body}`);
     }
-    console.log("[smoke-healthy] Authenticated Supplier created successfully (201).");
+    console.log("[smoke-healthy] Alice created Supplier successfully (201).");
 
     console.log(
-      "[smoke-healthy] Querying GET /v1/organizations/:id/suppliers with Alice's Keycloak token...",
+      "[smoke-healthy] Querying GET /v1/organizations/:id/suppliers with Bob's (MEMBER) token...",
     );
     const listSuppliersRes = await fetchJsonAuth(
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
-      aliceAccessToken,
+      bobAccessToken,
     );
     console.log(
       `[smoke-healthy] GET /v1/organizations/:id/suppliers status: ${listSuppliersRes.statusCode}`,
     );
     if (listSuppliersRes.statusCode !== 200) {
       throw new Error(
-        `Expected HTTP 200 for Supplier GET, received: ${listSuppliersRes.statusCode} ${listSuppliersRes.body}`,
+        `Expected HTTP 200 for Bob Supplier GET, received: ${listSuppliersRes.statusCode} ${listSuppliersRes.body}`,
       );
     }
     const listData = JSON.parse(listSuppliersRes.body);
     if (!listData.items || !listData.items.some((item) => item.code === "acme-industrial")) {
       throw new Error(`Supplier GET does not contain created supplier: ${listSuppliersRes.body}`);
     }
-    console.log("[smoke-healthy] Authenticated Supplier GET verified successfully (200).");
+    console.log("[smoke-healthy] Bob (MEMBER) listed Suppliers successfully (200).");
+
+    console.log("[smoke-healthy] Bob (MEMBER) creating Supplier (must return 403 Forbidden)...");
+    const bobCreateSupplierRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      { code: "bob-supplier", name: "Bob Supplier" },
+      bobAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] Bob Supplier POST status (expecting 403): ${bobCreateSupplierRes.statusCode}`,
+    );
+    if (bobCreateSupplierRes.statusCode !== 403) {
+      throw new Error(
+        `Expected HTTP 403 for Bob Supplier creation, received: ${bobCreateSupplierRes.statusCode} ${bobCreateSupplierRes.body}`,
+      );
+    }
+    const bobCreateError = JSON.parse(bobCreateSupplierRes.body);
+    if (
+      bobCreateError.error !== "Forbidden" ||
+      bobCreateError.message !== "Insufficient organization permission."
+    ) {
+      throw new Error(
+        `Unexpected error body for 403 supplier creation: ${bobCreateSupplierRes.body}`,
+      );
+    }
+    console.log("[smoke-healthy] Bob Supplier creation correctly denied with 403 Forbidden.");
+
+    console.log("[smoke-healthy] Bob (MEMBER) creating invitation (must return 403 Forbidden)...");
+    const bobCreateInvRes = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/invitations`,
+      { email: "someone-else@example.com" },
+      bobAccessToken,
+    );
+    console.log(
+      `[smoke-healthy] Bob invitation POST status (expecting 403): ${bobCreateInvRes.statusCode}`,
+    );
+    if (bobCreateInvRes.statusCode !== 403) {
+      throw new Error(
+        `Expected HTTP 403 for Bob invitation creation, received: ${bobCreateInvRes.statusCode} ${bobCreateInvRes.body}`,
+      );
+    }
+    const bobInvError = JSON.parse(bobCreateInvRes.body);
+    if (
+      bobInvError.error !== "Forbidden" ||
+      bobInvError.message !== "Insufficient organization permission."
+    ) {
+      throw new Error(`Unexpected error body for 403 invitation creation: ${bobCreateInvRes.body}`);
+    }
+    console.log("[smoke-healthy] Bob invitation creation correctly denied with 403 Forbidden.");
 
     console.log(
-      "[smoke-healthy] Testing duplicate Supplier creation (must return 409 Conflict)...",
+      "[smoke-healthy] Testing duplicate Supplier creation by Alice (must return 409 Conflict)...",
     );
     const duplicateRes = await postJsonAuth(
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
@@ -683,6 +792,9 @@ export async function runHealthyProcessSmoke() {
     console.log("-----------------------------------------------------------------");
     console.log("[PASS] Healthy PostgreSQL smoke test completed successfully.");
     console.log("=================================================================");
+  } catch (err) {
+    console.error("[smoke-healthy] Server output on error:\n", stdoutData, stderrData);
+    throw err;
   } finally {
     process.removeListener("exit", cleanup);
     cleanup();

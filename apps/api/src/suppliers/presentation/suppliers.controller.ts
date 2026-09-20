@@ -6,19 +6,20 @@
 // ==============================================================================
 
 import {
-  BadRequestException,
-  Body,
-  ConflictException,
   Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  NotFoundException,
-  Param,
-  ParseUUIDPipe,
   Post,
+  Get,
+  Body,
+  Param,
   Query,
   UseGuards,
+  HttpCode,
+  HttpStatus,
+  ParseUUIDPipe,
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../../auth/jwt-auth.guard.js";
 import { CurrentPrincipal } from "../../auth/current-principal.decorator.js";
@@ -27,6 +28,7 @@ import { CreateSupplierService } from "../application/create-supplier.service.js
 import { ListSuppliersService } from "../application/list-suppliers.service.js";
 import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
+import { OrganizationPermissionDeniedError } from "../../authorization/domain/organization-permission-denied.error.js";
 import {
   decodeSupplierCursor,
   encodeSupplierCursor,
@@ -73,6 +75,14 @@ export class SuppliersController {
           statusCode: HttpStatus.CONFLICT,
           error: "Conflict",
           message: "Supplier code already exists.",
+        });
+      }
+
+      if (error instanceof OrganizationPermissionDeniedError) {
+        throw new ForbiddenException({
+          statusCode: HttpStatus.FORBIDDEN,
+          error: "Forbidden",
+          message: "Insufficient organization permission.",
         });
       }
 
@@ -127,6 +137,14 @@ export class SuppliersController {
 
       return toListSuppliersResponse(result.items, nextCursor);
     } catch (error: unknown) {
+      if (error instanceof OrganizationPermissionDeniedError) {
+        throw new ForbiddenException({
+          statusCode: HttpStatus.FORBIDDEN,
+          error: "Forbidden",
+          message: "Insufficient organization permission.",
+        });
+      }
+
       if (error instanceof OrganizationAccessDeniedError) {
         throw new NotFoundException({
           statusCode: HttpStatus.NOT_FOUND,
