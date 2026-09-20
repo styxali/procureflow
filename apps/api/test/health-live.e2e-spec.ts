@@ -33,8 +33,33 @@ describe("Health Liveness (e2e)", () => {
     });
   });
 
-  it("GET /health/ready does NOT exist (HTTP 404)", async () => {
+  it("GET /health/ready returns HTTP 503 when database is unconfigured while liveness remains 200", async () => {
     const server = app.getHttpServer() as Server;
-    await request(server).get("/health/ready").expect(404);
+    const readyResponse = await request(server).get("/health/ready").expect(503);
+
+    expect(readyResponse.headers["content-type"]).toMatch(/application\/json/);
+    expect(readyResponse.body).toEqual({
+      status: "error",
+      info: {},
+      error: {
+        database: {
+          status: "down",
+          message: "Database ping failed",
+        },
+      },
+      details: {
+        database: {
+          status: "down",
+          message: "Database ping failed",
+        },
+      },
+    });
+
+    // Liveness remains independently healthy
+    const liveResponse = await request(server).get("/health/live").expect(200);
+    expect(liveResponse.body).toEqual({
+      status: "ok",
+      service: "procureflow-api",
+    });
   });
 });

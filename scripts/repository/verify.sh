@@ -113,6 +113,16 @@ REQUIRED_FILES=(
   "docs/guides/database-development.md"
   "docs/guides/postgresql-operations-baseline.md"
   "docs/workflows/PF-05-postgresql-18-foundation.md"
+  "apps/api/src/database/database.module.ts"
+  "apps/api/src/database/database.service.ts"
+  "apps/api/src/database/database.config.ts"
+  "apps/api/src/database/database.tokens.ts"
+  "apps/api/src/health/database.health.ts"
+  "apps/api/test/database-readiness.e2e-spec.ts"
+  "docs/adr/0006-integrate-postgresql-into-api-readiness.md"
+  "docs/guides/health-endpoints.md"
+  "docs/runbooks/database-readiness.md"
+  "docs/workflows/PF-06-database-readiness.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -589,6 +599,44 @@ if os.path.exists(db_ops_guide):
                 errors.append(f"docs/guides/postgresql-operations-baseline.md missing required text: {req_str}")
 else:
     errors.append("docs/guides/postgresql-operations-baseline.md is missing")
+
+# 12. ADR-0006 status is Accepted
+adr6_path = os.path.join(repo_root, "docs/adr/0006-integrate-postgresql-into-api-readiness.md")
+if os.path.exists(adr6_path):
+    with open(adr6_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
+            errors.append("ADR-0006 status is not Accepted")
+        if "readiness" not in content.lower():
+            errors.append("ADR-0006 must record readiness")
+        if "liveness" not in content.lower():
+            errors.append("ADR-0006 must record liveness")
+        if "PostgreSQL" not in content:
+            errors.append("ADR-0006 must record PostgreSQL")
+else:
+    errors.append("docs/adr/0006-integrate-postgresql-into-api-readiness.md is missing")
+
+# 13. Health endpoints guide documents /health/live and /health/ready
+health_guide = os.path.join(repo_root, "docs/guides/health-endpoints.md")
+if os.path.exists(health_guide):
+    with open(health_guide, "r", encoding="utf-8") as f:
+        content = f.read()
+        for req_str in ["/health/live", "/health/ready", "503"]:
+            if req_str not in content:
+                errors.append(f"docs/guides/health-endpoints.md missing required text: {req_str}")
+else:
+    errors.append("docs/guides/health-endpoints.md is missing")
+
+# 14. Database readiness runbook documents triage and diagnostic commands
+readiness_runbook = os.path.join(repo_root, "docs/runbooks/database-readiness.md")
+if os.path.exists(readiness_runbook):
+    with open(readiness_runbook, "r", encoding="utf-8") as f:
+        content = f.read()
+        for req_str in ["db:connections", "db:pool:status", "db:budget:check"]:
+            if req_str not in content:
+                errors.append(f"docs/runbooks/database-readiness.md missing required text: {req_str}")
+else:
+    errors.append("docs/runbooks/database-readiness.md is missing")
 
 if errors:
     for err in errors:
