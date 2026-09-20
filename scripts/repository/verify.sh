@@ -151,6 +151,26 @@ REQUIRED_FILES=(
   "docs/evidence/PF-07/review-findings.md"
   "docs/evidence/PF-07/finding-resolution.md"
   "docs/evidence/PF-07/limitations.md"
+  "packages/database/src/tenant.ts"
+  "packages/database/src/tenant.spec.ts"
+  "packages/database/test/supplier-rls.e2e-spec.ts"
+  "packages/database/prisma/migrations/20260920000000_add_suppliers_rls/migration.sql"
+  "docs/adr/0008-enforce-tenant-isolation-with-postgresql-rls.md"
+  "docs/guides/tenant-database-context.md"
+  "docs/runbooks/tenant-isolation-failure.md"
+  "docs/evidence/PF-08/before.md"
+  "docs/evidence/PF-08/issue.md"
+  "docs/evidence/PF-08/red.md"
+  "docs/evidence/PF-08/implementation-notes.md"
+  "docs/evidence/PF-08/migration-review.md"
+  "docs/evidence/PF-08/role-proof.md"
+  "docs/evidence/PF-08/rls-proof.md"
+  "docs/evidence/PF-08/pool-leakage-proof.md"
+  "docs/evidence/PF-08/concurrency-proof.md"
+  "docs/evidence/PF-08/test-results.md"
+  "docs/evidence/PF-08/review-findings.md"
+  "docs/evidence/PF-08/finding-resolution.md"
+  "docs/evidence/PF-08/limitations.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -1112,7 +1132,150 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 11. Final Decision
+# 11. Tenant Isolation & PostgreSQL RLS Invariants (PF-08)
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 11. Verifying PF-08 tenant isolation and PostgreSQL RLS invariants..."
+
+python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
+import os
+import sys
+import glob
+
+repo_root = sys.argv[1]
+errors = []
+
+# 1. Supplier Schema in Prisma
+schema_path = os.path.join(repo_root, "packages/database/prisma/schema.prisma")
+if os.path.exists(schema_path):
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema_content = f.read()
+    if "model Supplier" not in schema_content:
+        errors.append("packages/database/prisma/schema.prisma must define model Supplier")
+    if '@@map("suppliers")' not in schema_content:
+        errors.append("Supplier model must map to @@map(\"suppliers\")")
+    if "@@unique([organizationId, code]" not in schema_content:
+        errors.append("Supplier model must enforce @@unique([organizationId, code])")
+    if "@@index([organizationId]" not in schema_content:
+        errors.append("Supplier model must index organizationId")
+    if "onDelete: Restrict" not in schema_content:
+        errors.append("Supplier model must specify onDelete: Restrict")
+    if "onUpdate: Cascade" not in schema_content:
+        errors.append("Supplier model must specify onUpdate: Cascade")
+    if '@default(dbgenerated("uuidv7()"))' not in schema_content:
+        errors.append("Supplier model must use native PostgreSQL @default(dbgenerated(\"uuidv7()\"))")
+    if "code           String       @db.VarChar(63)" not in schema_content and "@db.VarChar(63)" not in schema_content:
+        errors.append("Supplier model must bind code to @db.VarChar(63)")
+    if "name           String       @db.VarChar(200)" not in schema_content and "@db.VarChar(200)" not in schema_content:
+        errors.append("Supplier model must bind name to @db.VarChar(200)")
+    # Verify no Prisma @updatedAt on Supplier (must be database trigger owned)
+    supplier_block = schema_content[schema_content.find("model Supplier"):] if "model Supplier" in schema_content else ""
+    if "@updatedAt" in supplier_block:
+        errors.append("Supplier model must NOT use Prisma @updatedAt; updated_at must remain database-trigger-owned")
+else:
+    errors.append("packages/database/prisma/schema.prisma is missing")
+
+# 2. Additive Migration with RLS and Policy
+migrations_dir = os.path.join(repo_root, "packages/database/prisma/migrations")
+found_rls_migration = False
+if os.path.isdir(migrations_dir):
+    for m_sql in glob.glob(os.path.join(migrations_dir, "*", "migration.sql")):
+        with open(m_sql, "r", encoding="utf-8") as f:
+            m_content = f.read()
+        if 'CREATE TABLE "suppliers"' in m_content:
+            found_rls_migration = True
+            if 'ENABLE ROW LEVEL SECURITY' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must ENABLE ROW LEVEL SECURITY")
+            if 'FORCE ROW LEVEL SECURITY' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must FORCE ROW LEVEL SECURITY")
+            if 'CREATE POLICY "tenant_isolation_policy"' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must create tenant_isolation_policy")
+            if 'USING' not in m_content or 'WITH CHECK' not in m_content:
+                errors.append(f"Supplier policy must define both USING and WITH CHECK")
+            if 'app.current_organization_id' not in m_content:
+                errors.append(f"Supplier policy must reference app.current_organization_id")
+            if 'TO procureflow_app' not in m_content:
+                errors.append(f"Supplier policy must target TO procureflow_app")
+            if 'SET ROLE procureflow_owner' not in m_content:
+                errors.append(f"Supplier migration must execute with SET ROLE procureflow_owner")
+            if 'ON DELETE RESTRICT' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must specify ON DELETE RESTRICT")
+            if 'ON UPDATE CASCADE' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must specify ON UPDATE CASCADE")
+            if 'DEFAULT uuidv7()' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must use DEFAULT uuidv7()")
+            if 'VARCHAR(63)' not in m_content or 'VARCHAR(200)' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must specify VARCHAR(63) for code and VARCHAR(200) for name")
+            if 'set_suppliers_updated_at' not in m_content:
+                errors.append(f"Supplier migration ({m_sql}) must define set_suppliers_updated_at trigger")
+            break
+
+if not found_rls_migration:
+    errors.append("No migration found defining suppliers table with RLS enforcement")
+
+# 3. Tenant Transaction Helper
+tenant_helper_path = os.path.join(repo_root, "packages/database/src/tenant.ts")
+if os.path.exists(tenant_helper_path):
+    with open(tenant_helper_path, "r", encoding="utf-8") as f:
+        helper_content = f.read()
+    if "runInTenantTransaction" not in helper_content:
+        errors.append("packages/database/src/tenant.ts must export runInTenantTransaction")
+    if "app.current_organization_id" not in helper_content:
+        errors.append("runInTenantTransaction must configure app.current_organization_id")
+    if "true" not in helper_content or "set_config" not in helper_content:
+        errors.append("runInTenantTransaction must call set_config with is_local = true")
+    if "$queryRawUnsafe" in helper_content or "$executeRawUnsafe" in helper_content:
+        errors.append("runInTenantTransaction must not use unsafe raw SQL methods")
+    if "SET app.current_organization_id" in helper_content:
+        errors.append("runInTenantTransaction must not execute session-global SET")
+else:
+    errors.append("packages/database/src/tenant.ts is missing")
+
+# 4. Absence of Supplier HTTP Endpoints (Strict Boundary)
+api_src = os.path.join(repo_root, "apps/api/src")
+supplier_routes = []
+for root, dirs, files in os.walk(api_src):
+    for f in files:
+        if "supplier" in f.lower() and (f.endswith(".controller.ts") or f.endswith(".service.ts") or f.endswith(".module.ts")):
+            supplier_routes.append(os.path.join(root, f))
+
+if supplier_routes:
+    errors.append(f"PF-08 must not expose supplier HTTP controllers or services prior to auth: {supplier_routes}")
+
+# 5. Database Configuration: Runtime Identity Preservation
+config_path = os.path.join(repo_root, "packages/database/src/config.ts")
+if os.path.exists(config_path):
+    with open(config_path, "r", encoding="utf-8") as f:
+        cfg_content = f.read()
+    if "DEFAULT_DEV_DATABASE_URL" not in cfg_content or "procureflow_app" not in cfg_content:
+        errors.append("DEFAULT_DEV_DATABASE_URL must configure restricted runtime role procureflow_app")
+    if "DEFAULT_DEV_DIRECT_DATABASE_URL" not in cfg_content or "procureflow_migrator" not in cfg_content:
+        errors.append("DEFAULT_DEV_DIRECT_DATABASE_URL must configure migrator role procureflow_migrator")
+else:
+    errors.append("packages/database/src/config.ts is missing")
+
+# 6. ADR-0008 Integrity
+adr8_path = os.path.join(repo_root, "docs/adr/0008-enforce-tenant-isolation-with-postgresql-rls.md")
+if os.path.exists(adr8_path):
+    with open(adr8_path, "r", encoding="utf-8") as f:
+        adr8_content = f.read()
+    if "Ali (@styxali)" not in adr8_content:
+        errors.append("ADR-0008 must specify Decision owner: Ali (@styxali)")
+    if "**Status:** Accepted" not in adr8_content and "Status: Accepted" not in adr8_content:
+        errors.append("ADR-0008 must declare Status: Accepted")
+else:
+    errors.append("docs/adr/0008-enforce-tenant-isolation-with-postgresql-rls.md is missing")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] PF-08 tenant isolation and PostgreSQL RLS invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 12. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

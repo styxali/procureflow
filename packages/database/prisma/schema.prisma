@@ -8,11 +8,26 @@ generator client {
 }
 
 model Organization {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug      String   @unique @db.VarChar(63)
-  name      String   @db.VarChar(200)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id        String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String     @unique @db.VarChar(63)
+  name      String     @db.VarChar(200)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  suppliers Supplier[]
 
   @@map("organizations")
+}
+
+model Supplier {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  code           String       @db.VarChar(63)
+  name           String       @db.VarChar(200)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([organizationId, code], map: "suppliers_organization_id_code_key")
+  @@index([organizationId], map: "suppliers_organization_id_idx")
+  @@map("suppliers")
 }

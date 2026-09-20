@@ -24,4 +24,16 @@ export {
   type ConnectionBudgetResult,
 } from "./budget.js";
 
-export { PrismaClient, Prisma, type Organization } from "./generated/prisma/client.js";
+export {
+  runInTenantTransaction,
+  type TenantTransactionClient,
+  type TenantTransactionOperation,
+  type TenantTransactionOptions,
+} from "./tenant.js";
+
+export {
+  PrismaClient,
+  Prisma,
+  type Organization,
+  type Supplier,
+} from "./generated/prisma/client.js";

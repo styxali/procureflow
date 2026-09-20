@@ -1,6 +1,6 @@
 # PF-08 Issue
 
-- GitHub issue: #22
-- URL: https://github.com/styxali/procureflow/issues/22
-- Branch: feat/22-postgresql-rls
-- Labels: security, multi-tenancy, rls, database, postgresql, integration-test
+- Feature: Enforce Tenant Isolation with PostgreSQL Row-Level Security
+- Focus: Tenant isolation, PostgreSQL RLS, Supplier entity, transaction-local tenant context, connection-pool leakage prevention
+- Scope: Database-layer tenant isolation only (no unauthenticated supplier HTTP routes, no OIDC/memberships yet)
+- Authority: Ali (@styxali)

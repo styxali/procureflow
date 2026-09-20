@@ -14,5 +14,6 @@ describe("@procureflow/database module exports", () => {
     expect(DatabaseModule.DEFAULT_DEV_DATABASE_URL).toBeDefined();
     expect(DatabaseModule.DEFAULT_DEV_DIRECT_DATABASE_URL).toBeDefined();
     expect(DatabaseModule.PrismaClient).toBeDefined();
+    expect(DatabaseModule.runInTenantTransaction).toBeDefined();
   });
 });
