@@ -31,25 +31,40 @@ In strict accordance with the repository authority boundary:
 - **Absolute Rule:** Local automation does not execute `git`, `gh`, `hub`, or mutate `.git`.
 - **Sole Authority:** Ali (@styxali) exclusively owns Git, GitHub branch pushing, PR marking, workflow triggering, and merging.
 
-### Hosted Run 35503010825 (Initial Hosted Gate Failure)
+### Hosted Run 35503010825 (Quick Validation Failure)
 
 - **Event:** `workflow_dispatch` with `mode=full` on PR #15 branch `feat/13-postgresql-18-foundation-complete`.
 - **Run ID:** `35503010825`
 - **Result:** `Quick Validation` failed (exit code 1).
 - **Exact Root Cause:**
   - `packages/database/src/generated/` is untracked by `.gitignore` (intended design).
-  - In a clean remote runner environment, `pnpm install --frozen-lockfile` installs dependencies but does not implicitly run `prisma generate`.
+  - Clean remote runner environment ran `pnpm install --frozen-lockfile` without implicitly running `prisma generate`.
   - `ci:quick` executed `eslint .` before generating the client.
-  - Files importing from `./generated/prisma/client.js` produced 43 unresolved type and unsafe member access errors.
+  - Consumer files importing from `./generated/prisma/client.js` produced 43 unresolved type and unsafe member access errors.
 - **Local Reproduction & Fix:**
-  - Reproduced locally by deleting `packages/database/src/generated/` and running `eslint .`, which replicated the exact 43 errors.
-  - Updated `ci:quick` in `package.json` to explicitly run `pnpm run db:generate` before `lint` and `typecheck`:
-    ```json
-    "ci:quick": "pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck"
-    ```
+  - Updated `ci:quick` in `package.json` to explicitly run `pnpm run db:generate` before `lint` and `typecheck`.
   - Added `**/src/generated/**` to `eslint.config.mjs` `ignores` and `.prettierignore`.
-  - Verified `pnpm run db:generate` operates offline without requiring PostgreSQL or Docker.
-  - Verified `rm -rf packages/database/src/generated && pnpm install --frozen-lockfile && pnpm ci:quick` succeeds cleanly.
+
+### Hosted Run 35503521038 (Deep Validation Independence Failure)
+
+- **Event:** `workflow_dispatch` with `mode=full` on PR #15 branch `feat/13-postgresql-18-foundation-complete`.
+- **Run ID:** `35503521038`
+- **Result:**
+  - `Quick Validation` **PASSED** in 57s.
+  - `Deep Validation` **FAILED** (exit code 1).
+- **Exact Root Cause:**
+  - Quick and Deep are independent GitHub Actions runner jobs executing on separate `ubuntu-24.04` virtual machines.
+  - The Deep runner performs its own clean clone and `pnpm install --frozen-lockfile`.
+  - `ci:deep` executed `pnpm run test:coverage` without first generating the Prisma client.
+  - Jest failed with `Could not locate module ./generated/prisma/client.js` across 5 suites (`database-persistence`, `red-migration`, `open-handles`, `client`, `index`).
+- **Correction:**
+  - Made `ci:deep` independently self-sufficient from a fresh checkout by prefixing with `pnpm run db:generate`:
+    ```json
+    "ci:deep": "pnpm run db:generate && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api && pnpm run db:budget:check"
+    ```
+  - Verified clean reproduction: deleted `packages/database/src/generated/`, executed `pnpm install --frozen-lockfile && pnpm ci:deep`, and verified all 13 suites, 49 tests, 100% coverage, build, API smoke, and connection budget check passed.
+  - Verified clean `pnpm ci:quick` after deleting `src/generated/`.
+  - Verified clean `pnpm check`.
 - **Hosted Status:** Correction verified locally; pending re-run by human maintainer. Hosted success is not yet claimed.
 
 ---

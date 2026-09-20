@@ -37,7 +37,7 @@
     "db:config:show": "node scripts/database/db-diagnostics.mjs config",
     "db:budget:check": "pnpm --filter @procureflow/database budget:check",
     "ci:quick": "pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck",
-    "ci:deep": "pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api && pnpm run db:budget:check",
+    "ci:deep": "pnpm run db:generate && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api && pnpm run db:budget:check",
     "ci:full": "pnpm run ci:quick && pnpm run ci:deep",
     "check": "pnpm run ci:full",
     "act:list": "bash scripts/ci/run-act.sh list",

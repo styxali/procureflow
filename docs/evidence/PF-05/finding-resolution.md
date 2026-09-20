@@ -50,8 +50,13 @@ This document records the resolution of all findings identified during the PF-05
 - **Fix:** Added `pnpm run db:generate` directly into `ci:quick` prior to `lint` and `typecheck` (`pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck`). Added `**/src/generated/**` to `eslint.config.mjs` ignores and `.prettierignore`.
 - **Verification:** Verified offline generation requires no database connection. Deleted `packages/database/src/generated`, reproduced the exact 43 lint errors, and confirmed `pnpm install --frozen-lockfile && pnpm ci:quick` succeeds on a fresh workspace.
 
+### 9. PF05-REV-009: Independent Prisma Generation in Deep Gate
+- **Issue:** Hosted run 35503521038 succeeded on Quick, but Deep failed because Quick and Deep run in separate runner VMs with fresh clones. `ci:deep` did not invoke `db:generate` prior to `test:coverage`, causing Jest to fail resolving `./generated/prisma/client.js`.
+- **Fix:** Updated `ci:deep` in `package.json` to prefix with `pnpm run db:generate` (`pnpm run db:generate && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api && pnpm run db:budget:check`), ensuring both Quick and Deep are independently self-sufficient from a fresh checkout.
+- **Verification:** Deleted `packages/database/src/generated/`, executed `pnpm install --frozen-lockfile && pnpm ci:deep`, and verified all 13 suites, 49 tests, 100% monorepo coverage, and post-build gates passed.
+
 ---
 
 ## Verification Summary
 
-All 8 identified findings were resolved with deterministic proofs. Zero open blockers or unaddressed items remain.
+All 9 identified findings were resolved with deterministic proofs. Zero open blockers or unaddressed items remain.

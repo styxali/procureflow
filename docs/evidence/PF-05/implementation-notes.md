@@ -135,3 +135,16 @@ To eliminate conflicting dual timestamp ownership:
   - Added `packages/*/src/generated` to root `clean` script.
   - Verified `pnpm run db:generate` operates offline without requiring PostgreSQL or Docker.
   - Verified clean execution: removed `packages/database/src/generated`, executed `pnpm install --frozen-lockfile && pnpm ci:quick`, and verified clean pass.
+
+---
+
+## 8. Independent Self-Sufficiency of Deep Gate in Multi-Job CI
+
+- **Finding (PF05-REV-009):** In hosted run 35503521038, Quick passed but Deep failed because Quick and Deep execute in separate GitHub Actions runner virtual machines with separate checkouts. Deep ran `pnpm ci:deep` directly without first generating the Prisma client, failing Jest module resolution for `./generated/prisma/client.js`.
+- **Resolution:**
+  - Updated `ci:deep` in `package.json` to prefix with `pnpm run db:generate`:
+    ```json
+    "ci:deep": "pnpm run db:generate && pnpm run test:coverage && pnpm run build && pnpm run test:smoke:api && pnpm run db:budget:check"
+    ```
+  - Both `ci:quick` and `ci:deep` are now independently self-sufficient from a fresh checkout.
+  - Verified clean independent execution: deleted `packages/database/src/generated/`, executed `pnpm install --frozen-lockfile && pnpm ci:deep`, and verified clean pass across all 13 suites, 49 tests, 100% coverage, build, API smoke, and DB budget check.

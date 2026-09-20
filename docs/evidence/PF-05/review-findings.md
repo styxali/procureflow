@@ -91,3 +91,9 @@ This document records the risk and failure-mode review of the PF-05 implementati
 - **Disposition:** ACCEPTED — FIXED IN PASS
 - **Description:** Hosted run 35503010825 failed during Quick validation. Because `packages/database/src/generated` is properly gitignored and clean CI environments run `pnpm install --frozen-lockfile` without automatically running `prisma generate`, subsequent `eslint .` failed with 43 errors because `client.ts` imported from unresolved `./generated/prisma/client.js`.
 - **Resolution:** Updated `ci:quick` in `package.json` to explicitly invoke `pnpm run db:generate` before `lint` and `typecheck`. Added `**/src/generated/**` to `eslint.config.mjs` ignores and `.prettierignore` so generated boilerplate is not linted, while consumer files typecheck cleanly. Verified offline generation requires no database or Docker. Tested by deleting `packages/database/src/generated`, reproducing the exact 43 lint errors, and verifying clean `pnpm install --frozen-lockfile && pnpm ci:quick` pass.
+
+### PF05-REV-009: Deep Validation Job Missing Independent Prisma Generation in Hosted Multi-Job Runner
+- **Severity:** HIGH
+- **Disposition:** ACCEPTED — FIXED IN PASS
+- **Description:** Hosted run 35503521038 succeeded on Quick Validation, but Deep Validation failed on its fresh runner because Quick and Deep are independent GitHub Actions jobs. The Deep runner performs a fresh clone and dependency install, and `ci:deep` did not invoke `db:generate` prior to `test:coverage`, causing Jest to fail with `Could not locate module ./generated/prisma/client.js`.
+- **Resolution:** Updated `ci:deep` in `package.json` to be independently self-sufficient by prefixing with `pnpm run db:generate`. Deleted `packages/database/src/generated/` and verified clean `pnpm install --frozen-lockfile && pnpm ci:deep` passed all 13 suites, 49 tests, 100% monorepo coverage, and post-build gates.
