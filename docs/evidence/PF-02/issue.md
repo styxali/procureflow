@@ -41,7 +41,7 @@ Establish the strict local TypeScript/Jest/SWC/ESLint/Prettier baseline and exer
 - [ ] Repository verifier covers the new tooling contract.
 - [ ] Negative TypeScript and ESLint probes are recorded.
 - [ ] Full local verification passes.
-- [ ] Adversarial review and finding triage are recorded.
+- [ ] Risk and failure-mode review and finding triage are recorded.
 - [ ] Main is reverified after squash merge.
 
 ## Non-goals
@@ -55,8 +55,8 @@ No NestJS, Next.js, PostgreSQL, Prisma, Testcontainers, RabbitMQ, Redis, Docker 
 - SWC transforms tests but does not replace TypeScript checking.
 - Prettier owns formatting.
 - Environment errors never disclose environment values.
-- Human controls Git and GitHub history.
-- Antigravity may implement and verify but must not execute git, gh, hub, or modify .git.
+- Maintainer controls Git and GitHub history.
+- Development tooling may implement and verify but must not execute git, gh, hub, or modify .git.
 
 ## Evidence
 

@@ -1,8 +1,8 @@
 # GitHub Workflow Guide
 
-This guide documents the complete, human-owned lifecycle for making changes to ProcureFlow—from issue inception to post-merge verification on `main`.
+This guide documents the complete engineering lifecycle for making changes to ProcureFlow—from issue inception to post-merge verification on `main`.
 
-> **Authority Invariant**: All Git and GitHub operations (`git`, `gh`) are executed exclusively by the human engineer (@styxali). The AI assistant (Antigravity) operates strictly on file editing and non-Git verification commands when approved.
+> **Authority Invariant**: All Git and GitHub operations (`git`, `gh`) are executed exclusively by the maintainer (@styxali). Automation operates strictly on file editing and non-Git verification commands when approved.
 
 ---
 
@@ -14,12 +14,12 @@ This guide documents the complete, human-owned lifecycle for making changes to P
           -> 3. Create issue-linked branch
                -> 4. First reviewable commit & push
                     -> 5. Open Draft PR
-                         -> 6. AI plan-only pass
-                              -> 7. Human plan approval
+                         -> 6. Implementation plan pass
+                              -> 7. Maintainer plan approval
                                    -> 8. Bounded implementation slices
                                         -> 9. Local verification (repo:check)
-                                             -> 10. Human commits & pushes
-                                                  -> 11. Adversarial review
+                                             -> 10. Commits & pushes
+                                                  -> 11. Risk and failure-mode review
                                                        -> 12. Finding triage
                                                             -> 13. Corrective slice
                                                                  -> 14. Mark Ready
@@ -100,21 +100,21 @@ gh pr create \
   --body "Refs #<issue-number> - Initial draft description."
 ```
 
-### 6. AI Plan-Only Pass & Human Approval
+### 6. Implementation Plan Pass & Maintainer Approval
 Before implementation slices begin:
-1. Provide the AI assistant with a plan-only prompt.
-2. The AI inspects approved files and returns the proposed file plan, authority boundaries, test strategy, and deferred scope.
-3. The human reviews the plan and explicitly responds: `APPROVED AS WRITTEN`, `APPROVED WITH CORRECTIONS`, or `REJECTED / REPLAN`.
+1. Formulate an implementation plan.
+2. Inspect approved files and outline the proposed file plan, authority boundaries, test strategy, and deferred scope.
+3. The maintainer reviews the plan and explicitly responds: `APPROVED AS WRITTEN`, `APPROVED WITH CORRECTIONS`, or `REJECTED / REPLAN`.
 
 ### 7. Bounded Implementation Slices
 For each slice approved in the plan:
-1. AI edits approved files within slice boundaries.
-2. AI runs approved non-Git verification (e.g. `python3 -m json.tool`, `bash -n`, `pnpm repo:check`).
-3. Human inspects the working tree diff:
+1. Implement approved files within slice boundaries.
+2. Run approved non-Git verification (e.g. `python3 -m json.tool`, `bash -n`, `pnpm repo:check`).
+3. Inspect the working tree diff:
    ```bash
    git diff
    ```
-4. Human stages intentionally, commits, and pushes:
+4. Stage intentionally, commit, and push:
    ```bash
    git add <slice-files>
    git commit -m "<type>(<scope>): <slice-summary>"
@@ -129,15 +129,15 @@ pnpm repo:check
 pnpm check
 ```
 
-### 9. Adversarial Review & Finding Triage
+### 9. Risk and Failure-Mode Review & Finding Triage
 Before marking the PR ready:
-1. Prompt the AI assistant to perform an adversarial review against the full branch diff.
+1. Perform a risk and failure-mode review against the full branch diff.
 2. Record findings in `docs/evidence/PF-XX/review-findings.md`.
-3. Human triages every finding in `docs/evidence/PF-XX/finding-resolution.md` as:
+3. Maintainer triages every finding in `docs/evidence/PF-XX/finding-resolution.md` as:
    * `ACCEPTED` — Inside current scope; fixed in the corrective slice.
    * `REJECTED WITH REASON` — Invalid or inappropriate; reasoning documented.
    * `DEFERRED WITH LINKED ISSUE` — Valid but out of scope; linked to a new issue.
-4. If accepted findings exist, AI implements corrective fixes and human commits:
+4. If accepted findings exist, implement corrective fixes and commit:
    ```bash
    git add <fixed-files>
    git commit -m "fix(<scope>): address review findings"

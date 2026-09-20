@@ -2,20 +2,20 @@
 
 * **Status:** Accepted
 * **Date:** 2026-09-19
-* **Decider:** Ali El Bousklaoui (@styxali)
-* **Technical Scope:** Repository branching, integration, merge strategy, and human/AI authority
+* **Decision owner:** Ali (@styxali)
+* **Technical Scope:** Repository branching, integration, merge strategy, and governance authority
 
 ---
 
 ## Context
 
-ProcureFlow is an event-driven B2B procurement platform developed as a staff-level backend engineering portfolio project. The repository is built incrementally in public view, demonstrating software delivery rigor across database concurrency, messaging, observability, security, and AI engineering.
+ProcureFlow is an event-driven B2B procurement platform developed as a senior backend engineering portfolio project. The repository is built incrementally in public view, demonstrating software delivery rigor across database concurrency, messaging, observability, security, and enterprise software architecture.
 
 To achieve this, the project requires an integration and version control strategy that guarantees:
 1. High traceability and linear, bisectable commit history on the primary branch.
 2. Reviewable, bounded changes where intent, design decisions, and verification evidence are permanently preserved.
 3. Rapid integration to prevent merge drift and long-lived divergence.
-4. Compatibility with an asymmetric human-AI development protocol where a human owner maintains sole authority over Git history while an AI assistant operates within bounded implementation slices.
+4. Compatibility with strict execution boundaries where the maintainer maintains sole authority over Git history while automated tasks operate within bounded implementation slices.
 5. Honesty regarding the current solo-maintainer phase, without fabricating independent approvals or artificial team structures.
 
 ---
@@ -39,7 +39,7 @@ We adopt **Trunk-Based Development** with **Pull Request Integration** and **Squ
 
 3. **Early Draft Pull Requests**:
    * A Draft PR is opened early—as soon as the first meaningful contract, test, or baseline evidence commit is pushed.
-   * The PR serves as the living engineering record across planning, implementation slices, counter-verification, and adversarial review.
+   * The PR serves as the living engineering record across planning, implementation slices, counter-verification, and risk and failure-mode review.
 
 4. **Squash Merge as the Sole Integration Method**:
    * Every PR is merged to `main` using **squash merge** (`gh pr merge --squash --delete-branch`).
@@ -51,9 +51,9 @@ We adopt **Trunk-Based Development** with **Pull Request Integration** and **Squ
    * On the feature branch, individual commits are encouraged for learning, exploratory slices, and review increments.
    * On `main`, the single squash commit represents the integrated architectural decision, linked to the PR and issue evidence.
 
-6. **Human Authority and Solo-Maintainer Policy**:
-   * The human owner (@styxali) exclusively executes `git` and `gh` operations (staging, committing, pushing, PR creation, and merging).
-   * In the current solo-maintainer phase, required independent approvals are set to 0 in repository policy. Verification rigor is enforced via local fail-closed verification, counter-verification, and adversarial AI review.
+6. **Maintainer Authority and Solo-Maintainer Policy**:
+   * The maintainer (@styxali) exclusively executes `git` and `gh` operations (staging, committing, pushing, PR creation, and merging).
+   * In the current solo-maintainer phase, required independent approvals are set to 0 in repository policy. Verification rigor is enforced via local fail-closed verification, counter-verification, and risk and failure-mode review.
 
 ---
 
@@ -61,7 +61,7 @@ We adopt **Trunk-Based Development** with **Pull Request Integration** and **Squ
 
 ### 1. Git Flow (Develop, Release, Hotfix, and Feature Branches)
 * **Evaluated**: Maintaining long-lived `develop` and `release` branches alongside `main`.
-* **Rejected**: Git Flow introduces unnecessary synchronization overhead, delayed integration feedback, and complex merge rituals that conflict with modern continuous integration and staff-level delivery discipline.
+* **Rejected**: Git Flow introduces unnecessary synchronization overhead, delayed integration feedback, and complex merge rituals that conflict with modern continuous integration and rigorous delivery discipline.
 
 ### 2. Merge Commits (`--no-ff` Merge Commits on `main`)
 * **Evaluated**: Preserving every individual feature-branch commit on `main` via merge commits.
@@ -73,7 +73,7 @@ We adopt **Trunk-Based Development** with **Pull Request Integration** and **Squ
 
 ### 4. Direct-to-Main Development
 * **Evaluated**: Committing directly to `main` without pull requests.
-* **Rejected**: Eliminates the review surface, prevents early draft documentation, and bypasses the structured adversarial review and evidence collection required for this portfolio.
+* **Rejected**: Eliminates the review surface, prevents early draft documentation, and bypasses the structured risk and failure-mode review and evidence collection required for this portfolio.
 
 ---
 
@@ -83,13 +83,13 @@ We adopt **Trunk-Based Development** with **Pull Request Integration** and **Squ
 * **Linear History**: Trunk history remains clean, chronological, and trivially bisectable with `git bisect`.
 * **Atomic Decisions**: Each commit on `main` represents one complete, tested engineering decision that links directly back to its PR and evidence directory.
 * **No Branch Drift**: Deleting head branches upon merge prevents branch accumulation.
-* **Audit Trail**: Detailed review conversations, counter-verification notes, and adversarial findings remain durably stored in the GitHub PR and issue record.
+* **Audit Trail**: Detailed review conversations, counter-verification notes, and review findings remain durably stored in the GitHub PR and issue record.
 
 ### Trade-offs & Mitigations
 * **Loss of Intermediate Branch Commits on Trunk**:
   * *Mitigation*: The PR discussion, branch commits, and `docs/evidence/` directory permanently record intermediate slices and rationale.
 * **Solo-Maintainer Responsibility**:
-  * *Mitigation*: Without peer approvals, the maintainer must enforce self-review discipline, run automated offline verification, and conduct structured adversarial review passes before merging.
+  * *Mitigation*: Without peer approvals, the maintainer must enforce self-review discipline, run automated offline verification, and conduct structured risk and failure-mode review passes before merging.
 
 ---
 

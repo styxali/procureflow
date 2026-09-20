@@ -1,8 +1,8 @@
-# Adversarial Review Findings — CI Runtime Refresh
+# Review Findings — CI Runtime Refresh
 
 ## 1. Review Scope & Methodology
 
-Adversarial examination of the CI runtime refresh implementation, verifying that:
+Detailed examination of the CI runtime refresh implementation, verifying that:
 1. All action dependencies are pinned to verified immutable 40-hex SHAs.
 2. Runner image is pinned to `ubuntu-24.04`.
 3. PF-04 execution semantics and security boundaries are strictly preserved.
@@ -27,7 +27,7 @@ Adversarial examination of the CI runtime refresh implementation, verifying that
 | 9 | Zero secret usage | FALSIFIED (Clean) | No secret references exist in any workflow, fixture, or configuration file. |
 | 10 | Zero application/database/cloud changes | FALSIFIED (Clean) | No application source code, package configurations, or cloud resources were modified. |
 | 11 | Evidence no longer claims retaining `pnpm/action-setup` was intentional | FALSIFIED (Clean) | All documentation accurately records the adoption of `pnpm/setup` v2.1.0 to eliminate GHSA-qrv3-253h-g69c. |
-| 12 | No hosted result is fabricated | FALSIFIED (Clean) | All remote gates are explicitly marked pending human remote execution. |
+| 12 | No hosted result is fabricated | FALSIFIED (Clean) | All remote gates are explicitly marked pending hosted CI execution. |
 
 ---
 

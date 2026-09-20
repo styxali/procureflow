@@ -1,0 +1,13 @@
+Datasource "db": PostgreSQL database "procureflow", schema "public" at "127.0.0.1:54320"
+
+1 migration found in prisma/migrations
+
+Applying migration `20260919000000_init_organizations`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260919000000_init_organizations/
+    └─ migration.sql
+
+All migrations have been successfully applied.

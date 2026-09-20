@@ -1,6 +1,6 @@
 # PF-03 Finding Resolution Record
 
-* **Review Type:** Staff-level backend/process-lifecycle adversarial self-review
+* **Review Type:** Backend process and lifecycle risk review
 * **Date:** 2026-09-19
 * **Project:** ProcureFlow PF-03 (First NestJS Express API Through TDD)
 

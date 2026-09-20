@@ -1,0 +1,36 @@
+=================================================================
+ProcureFlow PF-05 — GREEN Persistence Integration Proof
+Command: pnpm --filter @procureflow/database test test/database-persistence.e2e-spec.ts
+Target: Disposable real PostgreSQL 18.6 container via Testcontainers
+=================================================================
+
+$ jest test/database-persistence.e2e-spec.ts
+PASS @procureflow/database test/database-persistence.e2e-spec.ts
+  PF-05 PostgreSQL 18 Foundation & Persistence Integration Proof
+    ✓ proves PostgreSQL 18.6 server version and data layout (25 ms)
+    ✓ creates and reads an Organization using runtime client with database-owned UUIDv7 (135 ms)
+    ✓ enforces uniqueness constraint via Prisma returning P2002 error (41 ms)
+    ✓ enforces uniqueness constraint natively in PostgreSQL returning SQLSTATE 23505 (9 ms)
+    ✓ proves database-owned updated_at trigger updates timestamp on update (73 ms)
+    ✓ denies DDL execution to runtime role procureflow_app (SQLSTATE 42501) (8 ms)
+    ✓ allows direct migrator role procureflow_migrator to perform DDL (13 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        4.804 s
+Ran all test suites matching test/database-persistence.e2e-spec.ts.
+
+=================================================================
+GREEN Persistence Summary:
+- Verified PostgreSQL 18.6 runtime server version
+- Verified PG18 storage layout (/var/lib/postgresql/18/docker)
+- Created Organization with database-generated UUIDv7 primary key
+- Retrieved Organization and verified all attributes match
+- Verified Prisma P2002 error on duplicate slug
+- Verified native PostgreSQL SQLSTATE 23505 error on duplicate slug
+- Verified database trigger updates updated_at timestamp on raw SQL updates
+- Verified runtime role procureflow_app is denied DDL (SQLSTATE 42501)
+- Verified direct migrator role procureflow_migrator has DDL privileges
+- Verified clean disposal of clients, pools, and testcontainers
+=================================================================

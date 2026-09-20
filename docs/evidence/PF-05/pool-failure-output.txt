@@ -1,0 +1,27 @@
+=================================================================
+ProcureFlow PF-05 — Bounded Pool Failure Drill Evidence
+Command: pnpm --filter @procureflow/database test test/pool-bounded-failure.e2e-spec.ts
+Target: Disposable real PostgreSQL 18.6 container via Testcontainers
+=================================================================
+
+$ jest test/pool-bounded-failure.e2e-spec.ts
+PASS @procureflow/database test/pool-bounded-failure.e2e-spec.ts
+  PF-05 Bounded Pool Failure Drill
+    ✓ exhausts bounded pool, times out on acquisition, and recovers cleanly upon release (542 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        4.521 s
+
+=================================================================
+Failure Drill Sequence & Proof:
+1. Configured bounded client pool: max = 2, connectionTimeoutMillis = 500ms
+2. Checked out client 1 and client 2 (pool totalCount = 2, pool exhausted)
+3. Attempted 3rd connection acquisition:
+   - Observed fail-closed timeout after 500ms:
+     "timeout exceeded when trying to connect"
+4. Released client 1 and client 2 back to the pool
+5. Successfully checked out client 3, executed "SELECT 1 AS recovered;", and released
+6. Pool ended cleanly with zero handle leaks
+=================================================================

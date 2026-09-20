@@ -1,10 +1,10 @@
 # PF-04 Remote Proof Plan
 
-**Status:** PENDING HUMAN GITHUB EXECUTION
+**Status:** PENDING HOSTED CI EXECUTION
 **Issue:** #7
 **PR:** #8
 
-The following remote verification gates must be executed by the human maintainer (@styxali) using GitHub and the `gh` CLI. Antigravity does not execute Git/GitHub operations or fabricate remote proof.
+The following remote verification gates are executed on GitHub Actions upon push by the maintainer (@styxali). Local automation does not execute Git/GitHub operations or fabricate remote proof.
 
 ---
 

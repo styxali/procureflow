@@ -89,6 +89,30 @@ REQUIRED_FILES=(
   "scripts/ci/fixtures/event-pr-ready.json"
   "scripts/ci/fixtures/event-dispatch-quick.json"
   "scripts/ci/fixtures/event-dispatch-full.json"
+  "docker-compose.yml"
+  "infra/postgres/postgresql.conf"
+  "infra/postgres/pg_hba.conf"
+  "infra/postgres/init/01-init-roles-and-db.sh"
+  "infra/pgbouncer/pgbouncer.ini"
+  "infra/pgbouncer/userlist.txt.template"
+  "packages/database/package.json"
+  "packages/database/README.md"
+  "packages/database/tsconfig.json"
+  "packages/database/tsconfig.build.json"
+  "packages/database/jest.config.cjs"
+  "packages/database/prisma/schema.prisma"
+  "packages/database/prisma.config.ts"
+  "packages/database/src/index.ts"
+  "packages/database/src/config.ts"
+  "packages/database/src/budget.ts"
+  "packages/database/src/client.ts"
+  "packages/database/src/direct.ts"
+  "scripts/database/db-diagnostics.mjs"
+  "scripts/database/generate-pgbouncer-auth.mjs"
+  "docs/adr/0005-establish-postgresql-18-foundation.md"
+  "docs/guides/database-development.md"
+  "docs/guides/postgresql-operations-baseline.md"
+  "docs/workflows/PF-05-postgresql-18-foundation.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -109,6 +133,9 @@ EXECUTABLE_SCRIPTS=(
   "scripts/repository/verify.sh"
   "scripts/api/smoke-compiled.mjs"
   "scripts/ci/run-act.sh"
+  "infra/postgres/init/01-init-roles-and-db.sh"
+  "scripts/database/db-diagnostics.mjs"
+  "scripts/database/generate-pgbouncer-auth.mjs"
 )
 
 for script in "${EXECUTABLE_SCRIPTS[@]}"; do
@@ -128,6 +155,7 @@ SHELL_SCRIPTS=(
   "scripts/github/apply-repository-governance.sh"
   "scripts/repository/verify.sh"
   "scripts/ci/run-act.sh"
+  "infra/postgres/init/01-init-roles-and-db.sh"
 )
 
 for script in "${SHELL_SCRIPTS[@]}"; do
@@ -158,6 +186,9 @@ JSON_FILES=(
   "apps/api/package.json"
   "apps/api/tsconfig.json"
   "apps/api/tsconfig.build.json"
+  "packages/database/package.json"
+  "packages/database/tsconfig.json"
+  "packages/database/tsconfig.build.json"
   "scripts/ci/fixtures/event-pr-draft.json"
   "scripts/ci/fixtures/event-pr-ready.json"
   "scripts/ci/fixtures/event-dispatch-quick.json"
@@ -213,6 +244,10 @@ try:
     required_scripts = [
         "clean", "format", "format:check", "lint", "typecheck",
         "test", "test:coverage", "test:smoke:api", "build", "repo:check",
+        "db:up", "db:down", "db:reset", "db:logs", "db:wait", "db:validate",
+        "db:generate", "db:migrate:dev", "db:migrate:deploy", "db:migrate:status",
+        "db:connections", "db:pool:status", "db:vacuum:status", "db:wal:status",
+        "db:config:show", "db:budget:check",
         "ci:quick", "ci:deep", "ci:full", "check",
         "act:list", "act:draft", "act:pr", "act:quick", "act:full"
     ]
@@ -224,10 +259,12 @@ try:
             if "--recursive" in s_cmd or " -r " in s_cmd:
                 errors.append(f'Root script {req_s!r} must be non-recursive, found recursive flag: {s_cmd!r}')
 
-    # Check that ci:deep and check scripts verify the compiled process smoke
+    # Check that ci:deep verifies API smoke and database connection budget
     ci_deep_script = scripts.get("ci:deep", "")
     if "test:smoke:api" not in ci_deep_script:
         errors.append("Root ci:deep script must include test:smoke:api")
+    if "db:budget:check" not in ci_deep_script:
+        errors.append("Root ci:deep script must include db:budget:check")
     check_script = scripts.get("check", "")
     if "ci:full" not in check_script and "test:smoke:api" not in check_script:
         errors.append("Root check script must include ci:full or test:smoke:api")
@@ -347,6 +384,53 @@ if os.path.exists(api_pkg_path):
 else:
     errors.append("apps/api/package.json is missing")
 
+# Verify @procureflow/database specific package contract
+db_pkg_path = os.path.join(repo_root, "packages/database/package.json")
+if os.path.exists(db_pkg_path):
+    try:
+        with open(db_pkg_path, "r", encoding="utf-8") as f:
+            d_pkg = json.load(f)
+        if d_pkg.get("name") != "@procureflow/database":
+            errors.append(f'packages/database/package.json name must be \"@procureflow/database\", found: {d_pkg.get("name")!r}')
+        if "exports" not in d_pkg or "." not in d_pkg["exports"]:
+            errors.append("packages/database/package.json must declare \".\" export entrypoint")
+        if not d_pkg.get("types"):
+            errors.append("packages/database/package.json must declare \"types\" field")
+        db_scripts = d_pkg.get("scripts", {})
+        required_db_scripts = [
+            "clean", "format:check", "lint", "typecheck", "generate",
+            "migrate:dev", "migrate:deploy", "migrate:status", "budget:check",
+            "test", "test:coverage", "test:unit", "test:integration", "test:open-handles", "build"
+        ]
+        for rds in required_db_scripts:
+            if rds not in db_scripts:
+                errors.append(f'packages/database/package.json missing required script: {rds!r}')
+        db_deps = d_pkg.get("dependencies", {})
+        for req_dep in ["@prisma/adapter-pg", "@prisma/client", "pg"]:
+            if req_dep not in db_deps:
+                errors.append(f'packages/database/package.json missing required runtime dependency: {req_dep!r}')
+        db_dev_deps = d_pkg.get("devDependencies", {})
+        for req_dev in ["@testcontainers/postgresql", "@types/pg", "prisma"]:
+            if req_dev not in db_dev_deps:
+                errors.append(f'packages/database/package.json missing required devDependency: {req_dev!r}')
+    except Exception as e:
+        errors.append(f"Failed to inspect packages/database/package.json: {e}")
+else:
+    errors.append("packages/database/package.json is missing")
+
+# Check that prisma db push is strictly prohibited across all package scripts
+all_pkg_files = [pkg_path] + workspace_pkg_paths
+for p_file in all_pkg_files:
+    try:
+        with open(p_file, "r", encoding="utf-8") as f:
+            p_data = json.load(f)
+        for s_name, s_val in p_data.get("scripts", {}).items():
+            if "prisma db push" in s_val:
+                rel = os.path.relpath(p_file, repo_root)
+                errors.append(f'Prohibited command "prisma db push" found in {rel} script {s_name!r}: {s_val!r}')
+    except Exception as e:
+        errors.append(f"Failed to scan scripts for prohibited db push in {p_file}: {e}")
+
 if errors:
     for err in errors:
         print(f"[FAIL] {err}", file=sys.stderr)
@@ -417,15 +501,15 @@ if os.path.exists(adr3_path):
 else:
     errors.append("docs/adr/0003-use-nestjs-with-express.md is missing")
 
-# 5. CONTRIBUTING.md reserves Git/GitHub authority for the human
+# 5. CONTRIBUTING.md reserves Git/GitHub authority for the maintainer
 contrib_path = os.path.join(repo_root, "CONTRIBUTING.md")
 if os.path.exists(contrib_path):
     with open(contrib_path, "r", encoding="utf-8") as f:
         content = f.read()
         if "@styxali" not in content or "git" not in content.lower():
-            errors.append("CONTRIBUTING.md does not establish human Git authority")
+            errors.append("CONTRIBUTING.md does not establish maintainer Git authority")
         if "exclusively executes" not in content.lower() and "sole authority" not in content.lower():
-            errors.append("CONTRIBUTING.md does not reserve Git/GitHub execution for the human owner")
+            errors.append("CONTRIBUTING.md does not reserve Git/GitHub execution for the repository owner")
 else:
     errors.append("CONTRIBUTING.md is missing")
 
@@ -436,8 +520,8 @@ if os.path.exists(pr_path):
         content = f.read()
         if "authority and invariants" not in content.lower():
             errors.append(".github/pull_request_template.md missing Authority and Invariants section")
-        if "ai-assisted engineering record" not in content.lower():
-            errors.append(".github/pull_request_template.md missing AI-Assisted Engineering Record section")
+        if "engineering review and verification record" not in content.lower():
+            errors.append(".github/pull_request_template.md missing Engineering Review and Verification Record section")
 else:
     errors.append(".github/pull_request_template.md is missing")
 
@@ -465,6 +549,46 @@ if os.path.exists(ci_guide_path):
                 errors.append(f"docs/guides/continuous-integration.md missing command documentation: {req_cmd}")
 else:
     errors.append("docs/guides/continuous-integration.md is missing")
+
+# 9. ADR-0005 status is Accepted
+adr5_path = os.path.join(repo_root, "docs/adr/0005-establish-postgresql-18-foundation.md")
+if os.path.exists(adr5_path):
+    with open(adr5_path, "r", encoding="utf-8") as f:
+        content = f.read()
+        if "Status: Accepted" not in content and "* **Status:** Accepted" not in content:
+            errors.append("ADR-0005 status is not Accepted")
+        if "PostgreSQL 18" not in content:
+            errors.append("ADR-0005 must record PostgreSQL 18")
+        if "PgBouncer" not in content:
+            errors.append("ADR-0005 must record PgBouncer")
+        if "Prisma" not in content:
+            errors.append("ADR-0005 must record Prisma")
+        if "UUIDv7" not in content and "uuidv7" not in content:
+            errors.append("ADR-0005 must record UUIDv7")
+else:
+    errors.append("docs/adr/0005-establish-postgresql-18-foundation.md is missing")
+
+# 10. Database development guide documents dual-connection routing
+db_dev_guide = os.path.join(repo_root, "docs/guides/database-development.md")
+if os.path.exists(db_dev_guide):
+    with open(db_dev_guide, "r", encoding="utf-8") as f:
+        content = f.read()
+        for req_str in ["DIRECT_DATABASE_URL", "DATABASE_URL", "prisma db push"]:
+            if req_str not in content:
+                errors.append(f"docs/guides/database-development.md missing required text: {req_str}")
+else:
+    errors.append("docs/guides/database-development.md is missing")
+
+# 11. Operations baseline guide documents connection budget and durability
+db_ops_guide = os.path.join(repo_root, "docs/guides/postgresql-operations-baseline.md")
+if os.path.exists(db_ops_guide):
+    with open(db_ops_guide, "r", encoding="utf-8") as f:
+        content = f.read()
+        for req_str in ["max_connections", "pool_mode", "fsync"]:
+            if req_str not in content:
+                errors.append(f"docs/guides/postgresql-operations-baseline.md missing required text: {req_str}")
+else:
+    errors.append("docs/guides/postgresql-operations-baseline.md is missing")
 
 if errors:
     for err in errors:
@@ -618,7 +742,147 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 9. Final Decision
+# 9. Database Architecture, Engine, and Invariant Verification (PF-05)
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 9. Verifying database architecture, engine, and configuration invariants..."
+python3 - "${REPO_ROOT}" << 'EOF' || FAILED=1
+import sys, os, glob
+
+repo_root = sys.argv[1]
+errors = []
+
+# 1. Inspect docker-compose.yml
+compose_path = os.path.join(repo_root, "docker-compose.yml")
+if not os.path.exists(compose_path):
+    errors.append("docker-compose.yml is missing")
+else:
+    with open(compose_path, "r", encoding="utf-8") as f:
+        compose_content = f.read()
+
+    # Invariant: PG18 volume mount must be /var/lib/postgresql, NOT legacy /var/lib/postgresql/data
+    if "/var/lib/postgresql/data" in compose_content:
+        errors.append("docker-compose.yml contains legacy PG mount '/var/lib/postgresql/data'; PostgreSQL 18 requires '/var/lib/postgresql'")
+    if ":/var/lib/postgresql" not in compose_content:
+        errors.append("docker-compose.yml must mount data volume to '/var/lib/postgresql'")
+
+    # Invariant: Pinned images (no latest or unpinned tags)
+    if "postgres:18.6-bookworm" not in compose_content:
+        errors.append("docker-compose.yml must pin postgres image to 'postgres:18.6-bookworm'")
+    if "pgbouncer/pgbouncer:1.25.2" not in compose_content:
+        errors.append("docker-compose.yml must pin pgbouncer image to 'pgbouncer/pgbouncer:1.25.2'")
+    if "postgres:latest" in compose_content or "pgbouncer:latest" in compose_content:
+        errors.append("docker-compose.yml must not use mutable ':latest' image tag")
+
+    # Invariant: Non-default host port bindings to prevent local developer collisions
+    if "54320:5432" not in compose_content:
+        errors.append("docker-compose.yml must map PostgreSQL host port 54320")
+    if "64320:6432" not in compose_content:
+        errors.append("docker-compose.yml must map PgBouncer host port 64320")
+
+# 2. Inspect infra/postgres/postgresql.conf
+pg_conf_path = os.path.join(repo_root, "infra/postgres/postgresql.conf")
+if not os.path.exists(pg_conf_path):
+    errors.append("infra/postgres/postgresql.conf is missing")
+else:
+    with open(pg_conf_path, "r", encoding="utf-8") as f:
+        pg_conf = f.read()
+
+    # Reject disabled durability
+    for line in pg_conf.splitlines():
+        clean = line.split("#")[0].strip()
+        if "fsync" in clean and "off" in clean:
+            errors.append("infra/postgres/postgresql.conf must not set fsync = off")
+        if "full_page_writes" in clean and "off" in clean:
+            errors.append("infra/postgres/postgresql.conf must not set full_page_writes = off")
+        if "autovacuum" in clean and "off" in clean:
+            errors.append("infra/postgres/postgresql.conf must not set autovacuum = off")
+
+    if "password_encryption = scram-sha-256" not in pg_conf and "password_encryption = 'scram-sha-256'" not in pg_conf:
+        errors.append("infra/postgres/postgresql.conf must explicitly require password_encryption = scram-sha-256")
+
+# 3. Inspect infra/pgbouncer/pgbouncer.ini
+pgb_ini_path = os.path.join(repo_root, "infra/pgbouncer/pgbouncer.ini")
+if not os.path.exists(pgb_ini_path):
+    errors.append("infra/pgbouncer/pgbouncer.ini is missing")
+else:
+    with open(pgb_ini_path, "r", encoding="utf-8") as f:
+        pgb_ini = f.read()
+
+    if "pool_mode = transaction" not in pgb_ini:
+        errors.append("infra/pgbouncer/pgbouncer.ini must enforce pool_mode = transaction")
+    if "pool_mode = session" in pgb_ini or "pool_mode = statement" in pgb_ini:
+        errors.append("infra/pgbouncer/pgbouncer.ini must not use session or statement pooling")
+    if "auth_type = scram-sha-256" not in pgb_ini:
+        errors.append("infra/pgbouncer/pgbouncer.ini must require auth_type = scram-sha-256")
+    if "max_prepared_statements" not in pgb_ini or "max_prepared_statements = 0" in pgb_ini:
+        errors.append("infra/pgbouncer/pgbouncer.ini must configure max_prepared_statements > 0")
+
+# 4. Inspect migration history
+migrations_dir = os.path.join(repo_root, "packages/database/prisma/migrations")
+if not os.path.exists(migrations_dir):
+    errors.append("packages/database/prisma/migrations directory is missing")
+else:
+    migration_dirs = [d for d in os.listdir(migrations_dir) if os.path.isdir(os.path.join(migrations_dir, d))]
+    if len(migration_dirs) == 0:
+        errors.append("packages/database/prisma/migrations must contain at least one committed migration")
+    else:
+        for md in migration_dirs:
+            sql_file = os.path.join(migrations_dir, md, "migration.sql")
+            if not os.path.exists(sql_file):
+                errors.append(f"Migration {md} is missing migration.sql")
+            else:
+                with open(sql_file, "r", encoding="utf-8") as f:
+                    sql_content = f.read().strip()
+                if len(sql_content) == 0:
+                    errors.append(f"Migration {md}/migration.sql is empty")
+                if "uuidv7()" not in sql_content:
+                    errors.append(f"Migration {md}/migration.sql must use PostgreSQL 18 uuidv7() default")
+                if "SET ROLE procureflow_owner;" not in sql_content:
+                    errors.append(f"Migration {md}/migration.sql must set role to procureflow_owner")
+
+# 5. Schema Authority Check (PostgreSQL trigger owns updated_at, not Prisma @updatedAt)
+schema_prisma_path = os.path.join(repo_root, "packages/database/prisma/schema.prisma")
+if os.path.exists(schema_prisma_path):
+    with open(schema_prisma_path, "r", encoding="utf-8") as f:
+        schema_content = f.read()
+    if "@updatedAt" in schema_content:
+        errors.append("packages/database/prisma/schema.prisma must not declare @updatedAt; PostgreSQL trigger owns updated_at")
+else:
+    errors.append("packages/database/prisma/schema.prisma is missing")
+
+# 6. Generated Client Hygiene & PgBouncer Auth Gitignore (.gitignore)
+gitignore_path = os.path.join(repo_root, ".gitignore")
+if os.path.exists(gitignore_path):
+    with open(gitignore_path, "r", encoding="utf-8") as f:
+        gi_content = f.read()
+    if "src/generated" not in gi_content and "packages/database/src/generated" not in gi_content:
+        errors.append(".gitignore must ignore derived Prisma client at src/generated/")
+    if "infra/pgbouncer/userlist.txt" not in gi_content:
+        errors.append(".gitignore must ignore generated infra/pgbouncer/userlist.txt")
+else:
+    errors.append(".gitignore is missing")
+
+# 7. PgBouncer Auth Template Hygiene
+pgb_template_path = os.path.join(repo_root, "infra/pgbouncer/userlist.txt.template")
+if not os.path.exists(pgb_template_path):
+    errors.append("infra/pgbouncer/userlist.txt.template is missing")
+else:
+    with open(pgb_template_path, "r", encoding="utf-8") as f:
+        tpl_content = f.read()
+    if "${PROCUREFLOW_APP_PASSWORD}" not in tpl_content:
+        errors.append("infra/pgbouncer/userlist.txt.template must contain non-secret placeholder ${PROCUREFLOW_APP_PASSWORD}")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] Database architecture, engine, and configuration invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 10. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

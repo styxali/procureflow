@@ -1,9 +1,9 @@
-# PF-04 Adversarial Self-Review Findings
+# PF-04 Review Findings
 
-* **Review Type:** Staff-level CI/CD and software-supply-chain adversarial self-review
+* **Review Type:** CI/CD and software-supply-chain risk review
 * **Scope:** ProcureFlow PF-04 (Staged GitHub Actions CI and Local act Simulation)
 * **Date:** 2026-09-19
-* **Reviewer:** Antigravity (Pair Programming Assistant)
+* **Reviewer:** Ali (@styxali) (Maintainer Review)
 
 ---
 

@@ -1,0 +1,53 @@
+==> Simulating manual workflow_dispatch (mode=full) with act...
+*DRYRUN* [CI/Quick Validation] ⭐ Run Set up job
+*DRYRUN* [CI/Quick Validation] 🚀  Start image=catthehacker/ubuntu:act-24.04
+*DRYRUN* [CI/Quick Validation]   🐳  docker pull image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 username= forcePull=true
+*DRYRUN* [CI/Quick Validation]   🐳  docker create image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Quick Validation]   🐳  docker run image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Set up job
+*DRYRUN* [CI/Quick Validation]   ☁  git clone 'https://github.com/pnpm/setup' # ref=703c52620218391530e48b9e8870d5c0082e1b9b
+*DRYRUN* [CI/Quick Validation]   ☁  git clone 'https://github.com/actions/setup-node' # ref=820762786026740c76f36085b0efc47a31fe5020
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Checkout repository
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Checkout repository [14.931333ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Setup pnpm
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Setup pnpm [13.811709ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Setup Node.js
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Setup Node.js [13.201833ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Install dependencies
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Install dependencies [38.176666ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Main Execute Quick validation
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Main Execute Quick validation [44.346666ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Post Setup Node.js
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Post Setup Node.js [10.247084ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Post Setup pnpm
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Post Setup pnpm [11.715083ms]
+*DRYRUN* [CI/Quick Validation] ⭐ Run Complete job
+*DRYRUN* [CI/Quick Validation] Cleaning up container for job Quick Validation
+*DRYRUN* [CI/Quick Validation]   ✅  Success - Complete job
+*DRYRUN* [CI/Quick Validation] 🏁  Job succeeded
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Set up job
+*DRYRUN* [CI/Deep Validation ] 🚀  Start image=catthehacker/ubuntu:act-24.04
+*DRYRUN* [CI/Deep Validation ]   🐳  docker pull image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 username= forcePull=true
+*DRYRUN* [CI/Deep Validation ]   🐳  docker create image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Deep Validation ]   🐳  docker run image=catthehacker/ubuntu:act-24.04 platform=linux/amd64 entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Set up job
+*DRYRUN* [CI/Deep Validation ]   ☁  git clone 'https://github.com/pnpm/setup' # ref=703c52620218391530e48b9e8870d5c0082e1b9b
+*DRYRUN* [CI/Deep Validation ]   ☁  git clone 'https://github.com/actions/setup-node' # ref=820762786026740c76f36085b0efc47a31fe5020
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Main Checkout repository
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Main Checkout repository [11.189042ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Main Setup pnpm
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Main Setup pnpm [12.833083ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Main Setup Node.js
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Main Setup Node.js [11.557958ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Main Install dependencies
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Main Install dependencies [28.965583ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Main Execute Deep validation
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Main Execute Deep validation [29.625125ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Post Setup Node.js
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Post Setup Node.js [11.224875ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Post Setup pnpm
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Post Setup pnpm [10.074375ms]
+*DRYRUN* [CI/Deep Validation ] ⭐ Run Complete job
+*DRYRUN* [CI/Deep Validation ] Cleaning up container for job Deep Validation
+*DRYRUN* [CI/Deep Validation ]   ✅  Success - Complete job
+*DRYRUN* [CI/Deep Validation ] 🏁  Job succeeded

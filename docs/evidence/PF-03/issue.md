@@ -19,7 +19,7 @@ Create the first NestJS/Express API and prove a dependency-independent liveness 
 - [ ] API lint, typecheck, test, coverage, build, open-handle and smoke checks pass.
 - [ ] ADR-0003 records the Express-first decision.
 - [ ] Repository verifier covers PF-03.
-- [ ] Adversarial review and finding triage are recorded.
+- [ ] Risk and failure-mode review and finding triage are recorded.
 - [ ] Main is reverified after squash merge.
 
 ## Non-goals
@@ -31,8 +31,8 @@ No readiness, PostgreSQL, Prisma, Testcontainers, RabbitMQ, Redis, OIDC, authent
 - NestJS and Express own HTTP adaptation only.
 - Controllers remain adapter-neutral.
 - Test lifecycle and production signal lifecycle remain distinct.
-- Human owns Git and GitHub.
-- Antigravity must not execute git, gh, hub, or modify .git.
+- Maintainer owns Git and GitHub operations.
+- Development tooling must not execute git, gh, hub, or modify .git.
 
 ## Evidence
 docs/evidence/PF-03/

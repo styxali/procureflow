@@ -18,4 +18,4 @@ guides/
 - Stable contributor and engineering procedures.
 ```
 Documentation will be introduced when a real decision or operational need exists.
-We will not create placeholder ADRs or runbooks merely to make the repository appear complete. 
+We will not create placeholder ADRs or runbooks merely to make the repository appear complete.

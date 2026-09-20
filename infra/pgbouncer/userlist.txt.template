@@ -1,0 +1,11 @@
+; ==============================================================================
+; ProcureFlow PgBouncer Auth File Template
+;
+; Non-secret template for local development / test environments.
+; The actual runtime auth file (infra/pgbouncer/userlist.txt) is generated from
+; environment variables or synthetic test secrets and is strictly gitignored.
+;
+; Format: "username" "password" (plain text or SCRAM-SHA-256 verifier string)
+; ==============================================================================
+"procureflow_app" "${PROCUREFLOW_APP_PASSWORD}"
+"postgres" "${POSTGRES_PASSWORD}"

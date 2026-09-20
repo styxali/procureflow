@@ -5,9 +5,9 @@ Independently verify on GitHub-hosted infrastructure that the refreshed GitHub A
 
 ---
 
-## 1. Prerequisites (Human Gate)
+## 1. Prerequisites (Maintainer Gate)
 
-The repository human owner exclusively executes all Git/GitHub operations:
+The repository maintainer exclusively executes all Git/GitHub operations:
 1. Review the branch changes:
    ```bash
    git status

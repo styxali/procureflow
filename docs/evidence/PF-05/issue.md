@@ -32,4 +32,4 @@ Establish ProcureFlow durable database authority on PostgreSQL 18 with reviewed 
 - production workload tuning
 
 ## Authority
-PostgreSQL owns durable state and database constraints. Runtime application identity must not own schema objects or DDL authority. Human owns Git and GitHub operations.
+PostgreSQL owns durable state and database constraints. Runtime application identity must not own schema objects or DDL authority. Repository maintainer owns Git and GitHub operations.

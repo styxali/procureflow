@@ -74,17 +74,17 @@ Refs #
 - **Migration & lock analysis**:
 - **Rollback / containment strategy**:
 
-## AI-Assisted Engineering Record
+## Engineering Review and Verification Record
 
-- **Plan-only review**:
-- **Human approval decision**:
+- **Implementation plan review**:
+- **Decision sign-off**:
 - **Counter-verification**:
-- **Adversarial review**:
+- **Risk and failure-mode review**:
 - **Finding triage & resolution**:
 
 ## Review Findings and Resolution (Mark N/A if not applicable)
 
-<!-- Record adversarial review findings and their resolution: ACCEPTED, REJECTED WITH REASON, or DEFERRED WITH LINKED ISSUE. -->
+<!-- Record review findings and their resolution: ACCEPTED, REJECTED WITH REASON, or DEFERRED WITH LINKED ISSUE. -->
 - N/A
 
 ## Limitations and Deferred Work

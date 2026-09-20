@@ -1,6 +1,6 @@
 # PF-01 Current Limitations & Deferred Capabilities
 
-This document records the truthful engineering status, current platform constraints, and deferred work for **PF-01 — Repository Governance and AI-Assisted Delivery**.
+This document records the truthful engineering status, current platform constraints, and deferred work for **PF-01 — Repository Governance and Delivery Workflow**.
 
 ProcureFlow follows a strict anti-fabrication invariant: capabilities are not claimed until their implementation pull requests, automated tests, and real execution evidence are permanently integrated into `main`.
 
@@ -17,12 +17,12 @@ ProcureFlow follows a strict anti-fabrication invariant: capabilities are not cl
 
 ## 2. GitHub Repository Settings Execution
 
-* **Applied Settings**: The supported repository settings were applied successfully by the human maintainer (@styxali) via `scripts/github/apply-repository-governance.sh`:
+* **Applied Settings**: The supported repository settings were applied successfully by the maintainer (@styxali) via `scripts/github/apply-repository-governance.sh`:
   * Squash merge: **enabled** (`"squashMergeAllowed": true`)
   * Merge commits: **disabled** (`"mergeCommitAllowed": false`)
   * Rebase merge: **disabled** (`"rebaseMergeAllowed": false`)
   * Head branch deletion on merge: **enabled** (`"deleteBranchOnMerge": true`)
-* **Execution Evidence**: Real human-executed evidence verifying these settings is recorded in `docs/evidence/PF-01/github-settings.md`.
+* **Execution Evidence**: Authentic maintainer-executed evidence verifying these settings is recorded in `docs/evidence/PF-01/github-settings.md`.
 
 ---
 
@@ -58,5 +58,5 @@ ProcureFlow follows a strict anti-fabrication invariant: capabilities are not cl
 ## 6. Review and Solo-Maintainer Reality
 
 * **Zero Required Approvals**: In repository policy, required independent approving review count is configured as `0`.
-* **Honest Review Model**: No fake independent human reviewer or artificial multi-seat approval workflow is fabricated.
-* **Rigor Maintenance**: Engineering discipline is maintained through fail-closed local verifiers (`pnpm repo:check`), intentional human git staging, structured counter-verification, and explicit adversarial AI review passes with triaged findings (`ACCEPTED`, `REJECTED WITH REASON`, `DEFERRED WITH LINKED ISSUE`).
+* **Honest Review Model**: No fictitious reviewer or artificial multi-seat approval workflow is fabricated.
+* **Rigor Maintenance**: Engineering discipline is maintained through fail-closed local verifiers (`pnpm repo:check`), intentional git staging, structured verification, and explicit risk and failure-mode review passes with triaged findings (`ACCEPTED`, `REJECTED WITH REASON`, `DEFERRED WITH LINKED ISSUE`).

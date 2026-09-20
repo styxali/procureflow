@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/coverage/**",
       "**/*.tsbuildinfo*",
+      "**/src/generated/**",
       ".pnpm-store/**",
       "pnpm-lock.yaml",
       "docs/**",

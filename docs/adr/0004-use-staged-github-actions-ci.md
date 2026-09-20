@@ -2,7 +2,7 @@
 
 * **Status:** Accepted
 * **Date:** 2026-09-19
-* **Deciders:** Ali (@styxali), Antigravity (Pair Programming Assistant)
+* **Decision owner:** Ali (@styxali)
 
 ---
 

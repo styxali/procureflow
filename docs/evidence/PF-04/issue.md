@@ -40,8 +40,8 @@ No PostgreSQL, Prisma, Testcontainers, RabbitMQ, Redis, OIDC, application teleme
 - act is local feedback and is not equivalent to GitHub-hosted proof.
 - No CI job requires secrets or write permissions.
 - Untrusted pull_request code must never execute on a self-hosted runner.
-- Human owns Git and GitHub.
-- Antigravity must not execute git, gh, hub, or modify .git.
+- Maintainer owns Git and GitHub operations.
+- Local automation must not execute git, gh, hub, or modify .git.
 
 ## Evidence
 docs/evidence/PF-04/

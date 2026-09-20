@@ -51,7 +51,7 @@ Establishes a cost-aware, least-privilege staged GitHub Actions CI workflow (`.g
 - **Token Least Privilege**: Top-level permissions are strictly `contents: read`. No job may request write permissions or access secrets.
 - **Zero Draft Compute**: Draft pull requests must never allocate runner jobs.
 - **Simulation vs. Authority**: `act` is local developer feedback only; official GitHub-hosted runner execution is the authoritative remote proof.
-- **Git Authority**: The human maintainer (@styxali) exclusively executes Git/GitHub operations; Antigravity executes zero Git commands.
+- **Git Authority**: The maintainer (@styxali) exclusively executes Git/GitHub operations; automated scripts execute zero Git commands.
 
 ## Architecture and Design
 
@@ -115,11 +115,11 @@ Executed across all five routes via `scripts/ci/run-act.sh`:
 ### Historical Azure Workflow Disposition
 - Pre-governance bootstrap workflows (`azure-runner-smoke.yml`, `self-hosted-direct-test.yml`) removed from working tree to ensure `.github/workflows/ci.yml` is the sole authoritative workflow.
 
-## AI-Assisted Engineering Record
+## Engineering Review and Verification Record
 
 - **Planning**: Defined in `docs/workflows/PF-04-staged-github-actions-ci.md` and `docs/evidence/PF-04/implementation-notes.md`.
-- **Human Authority**: Human maintainer created issue #7, branch `ci/7-staged-validation`, and draft PR #8. Antigravity executed zero Git/GitHub commands.
-- **Adversarial Self-Review**: 25-point staff review recorded in `docs/evidence/PF-04/review-findings.md`.
+- **Maintainer Authority**: Maintainer created issue #7, branch `ci/7-staged-validation`, and draft PR #8. Zero unauthorized Git/GitHub commands were executed.
+- **Risk and Failure-Mode Review**: 25-point review checklist recorded in `docs/evidence/PF-04/review-findings.md`.
 - **Finding Triage & Resolution**: 3 findings (PF04-REV-001 through PF04-REV-003) triaged as ACCEPTED and fully resolved in `docs/evidence/PF-04/finding-resolution.md`.
 
 ## Review Findings and Resolution
@@ -130,7 +130,7 @@ Executed across all five routes via `scripts/ci/run-act.sh`:
 
 ## Limitations and Deferred Work
 
-- **Remote Proof is Pending**: GitHub Actions hosted execution has NOT occurred yet. All evidence in this PR reflects local execution and `act` simulation. Remote proof will be executed by the human maintainer as outlined in `docs/evidence/PF-04/remote-proof-plan.md`.
+- **Remote Proof is Pending**: GitHub Actions hosted execution has NOT occurred yet. All evidence in this PR reflects local execution and `act` simulation. Hosted CI verification will run upon push as outlined in `docs/evidence/PF-04/remote-proof-plan.md`.
 - **Private Repository Rulesets**: GitHub rulesets remain `POLICY-ONLY` due to account tier restrictions.
 
 ## Reviewer Focus

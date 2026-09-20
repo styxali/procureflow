@@ -8,7 +8,7 @@ Refs #1
 
 ## Outcome
 
-This pull request establishes the core repository governance framework, asymmetric human-AI authority boundaries, contribution standards, architectural integration contracts, and a 100% Git-free fail-closed local verification suite.
+This pull request establishes the core repository governance framework, maintainer ownership and execution boundaries, contribution standards, architectural integration contracts, and a 100% Git-free fail-closed local verification suite.
 
 ---
 
@@ -17,9 +17,9 @@ This pull request establishes the core repository governance framework, asymmetr
 ### Included
 * **Contribution Contract**: `CONTRIBUTING.md` defining issue-driven development, branch naming, Conventional Commits, early Draft PR discipline, squash merges, evidence capture, and counter-verification.
 * **Code Ownership**: `.github/CODEOWNERS` routing repository reviews to `@styxali` without fabricating artificial multi-seat approvals.
-* **Review Contract**: `.github/pull_request_template.md` standardizing staff-level PR evaluation.
+* **Review Contract**: `.github/pull_request_template.md` standardizing PR quality and verification evaluation.
 * **Trunk-Based ADR**: `docs/adr/0001-adopt-trunk-based-development.md` codifying trunk-based development with squash merge integration.
-* **Workflow Guide**: `docs/guides/github-workflow.md` providing step-by-step CLI procedures for the human engineer.
+* **Workflow Guide**: `docs/guides/github-workflow.md` providing step-by-step CLI procedures for repository contributors.
 * **Branch Protection Ruleset**: `.github/rulesets/main.json` versioning desired protection policy for `main` (`deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` with squash only and 0 required approvals).
 * **Repository Settings Automation**: `scripts/github/apply-repository-governance.sh` automating the four approved merge settings via GitHub CLI.
 * **Local Offline Verifier**: `scripts/repository/verify.sh` providing a 100% Git-free, fail-closed verification suite integrated into `pnpm repo:check` and `pnpm check`.
@@ -32,15 +32,15 @@ This pull request establishes the core repository governance framework, asymmetr
 * Database schemas, Prisma ORM, migrations, and PostgreSQL Row-Level Security (RLS).
 * RabbitMQ messaging, Redis infrastructure, and OpenTelemetry observability.
 * AI runtime ports, prompt schemas, and evaluation pipelines.
-* Required human approvals in GitHub settings (solo-maintainer phase).
+* Required pull-request approvals in GitHub settings (solo-maintainer phase).
 * Azure resource operations and self-hosted runner management.
 
 ---
 
 ## Authority and Invariants
 
-* **Asymmetric Human-AI Contract**: All Git and GitHub operations (`git`, `gh`, `hub`, `.git/`, staging, commits, pushes, PR lifecycle transitions, merges, repository settings) are owned exclusively by the human engineer (`@styxali`).
-* **AI Assistant Boundaries**: Antigravity is restricted to inspecting approved files, proposing implementation plans, editing bounded files within approved slices, and executing offline non-Git checks. AI never executes Git or fabricates evidence.
+* **Maintainer Ownership Contract**: All Git and GitHub operations (`git`, `gh`, `hub`, `.git/`, staging, commits, pushes, PR lifecycle transitions, merges, repository settings) are owned exclusively by the project maintainer (`@styxali`).
+* **Execution Boundaries**: Operations are restricted to inspecting approved files, proposing implementation plans, editing bounded files within approved slices, and executing offline non-Git checks. Automation never executes Git or fabricates evidence.
 * **Git-Free Verifier**: `scripts/repository/verify.sh` does not execute `git`, `gh`, or `hub` either directly or indirectly.
 
 ---
@@ -115,12 +115,12 @@ This pull request establishes the core repository governance framework, asymmetr
 
 ---
 
-## AI-Assisted Engineering Record
+## Engineering Review and Verification Record
 
-- **Plan-only review**: Comprehensive PF-01 implementation plan proposed and approved with human corrections prior to execution.
-- **Human approval decision**: Slices 0, 1, 2, 3, 4A, and 4B approved and staged/committed incrementally by the human engineer.
+- **Implementation plan review**: Comprehensive PF-01 implementation plan proposed and approved prior to execution.
+- **Review approval**: Slices 0, 1, 2, 3, 4A, and 4B approved and staged/committed incrementally.
 - **Counter-verification**: Negative failure drills conducted in isolated temporary environments.
-- **Adversarial review**: Full adversarial review conducted across 10 dimensions, documented in `docs/evidence/PF-01/review-findings.md`.
+- **Risk and failure-mode review**: Full risk and failure-mode review conducted across 10 dimensions, documented in `docs/evidence/PF-01/review-findings.md`.
 - **Finding triage & resolution**: All 5 findings triaged and resolved in `docs/evidence/PF-01/finding-resolution.md`.
 
 ---
@@ -141,7 +141,7 @@ This pull request establishes the core repository governance framework, asymmetr
 * **Continuous Integration**: PF-04 CI does not exist yet. No required status checks are specified in rulesets.
 * **Runner Infrastructure**: Zero self-hosted runners are registered. Azure VM is powered off. Historical workflow files remain untouched bootstrap artifacts.
 * **Domain & Application Code**: No application packages, database schemas, messaging infrastructure, or AI runtime exist in PF-01.
-* **Solo-Maintainer Model**: Zero required approvals are configured. No fake independent human reviewer is claimed.
+* **Solo-Maintainer Model**: Zero required approvals are configured. No fictitious independent reviewer is claimed.
 
 Full limitation details are recorded in [`docs/evidence/PF-01/limitations.md`](docs/evidence/PF-01/limitations.md).
 

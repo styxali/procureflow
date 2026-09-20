@@ -1,0 +1,41 @@
+=================================================================
+ProcureFlow PF-05 — PostgreSQL Constraint Proof
+Uniqueness Enforcement: Prisma P2002 vs Native SQLSTATE 23505
+Target: Disposable PostgreSQL 18.6 Container (Testcontainers)
+=================================================================
+
+1. Prisma Client Uniqueness Violation (P2002)
+Attempt:
+  await appClient.prisma.organization.create({
+    data: { slug: "acme-corp", name: "Acme Duplicate Attempt" }
+  });
+
+Observed Error:
+  PrismaClientKnownRequestError:
+  Unique constraint failed on the fields: (`slug`)
+  code: "P2002"
+  clientVersion: "7.10.0"
+  meta: { target: ["slug"] }
+
+-----------------------------------------------------------------
+
+2. Native PostgreSQL Uniqueness Violation (SQLSTATE 23505)
+Attempt:
+  INSERT INTO organizations (slug, name)
+  VALUES ('acme-corp', 'Native Duplicate');
+
+Observed Error:
+  error: duplicate key value violates unique constraint "organizations_slug_key"
+  code: "23505"
+  detail: "Key (slug)=(acme-corp) already exists."
+  schema: "public"
+  table: "organizations"
+  constraint: "organizations_slug_key"
+  severity: "ERROR"
+
+-----------------------------------------------------------------
+Conclusion:
+Uniqueness is fundamentally anchored and enforced by PostgreSQL 18 unique index
+"organizations_slug_key". Both high-level ORM and direct SQL queries fail-closed
+when attempting duplicate slug insertion.
+=================================================================

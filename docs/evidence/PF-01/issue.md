@@ -16,13 +16,13 @@ number:	1
 --
 ## Problem
 
-ProcureFlow has a repository scaffold and several pre-governance bootstrap commits, but it does not yet have one executable, source-controlled engineering contract governing issues, branches, AI-assisted implementation, verification, review, evidence, repository settings, and merge.
+ProcureFlow has a repository scaffold and several pre-governance bootstrap commits, but it does not yet have one executable, source-controlled engineering contract governing issues, branches, implementation, verification, review, evidence, repository settings, and merge.
 
 The repository must also distinguish clearly between capabilities that are implemented now, planned later, demonstrated by evidence, or not yet demonstrated.
 
 ## Outcome
 
-Establish the repository governance and AI-assisted engineering workflow that all later ProcureFlow PRs will follow.
+Establish the repository governance and delivery workflow that all later ProcureFlow PRs will follow.
 
 PF-01 will establish:
 
@@ -30,9 +30,9 @@ PF-01 will establish:
 - issue-driven development;
 - short-lived issue-linked branches;
 - Draft PRs;
-- human ownership of Git/GitHub operations and final engineering decisions;
-- bounded Antigravity implementation authority;
-- counter-verification and adversarial review;
+- maintainer ownership of Git/GitHub operations and final engineering decisions;
+- bounded implementation authority;
+- counter-verification and risk and failure-mode review;
 - finding triage;
 - contribution and review contracts;
 - CODEOWNERS routing;
@@ -80,7 +80,7 @@ The Azure VM remains outside PF-01 scope and will not be started or operated for
 - evidence structure;
 - public-documentation truthfulness;
 - controlled negative verification;
-- adversarial review and finding triage;
+- risk and failure-mode review and finding triage;
 - post-merge verification.
 
 ## Non-goals
@@ -101,19 +101,19 @@ PF-01 does not implement:
 - AI runtime integration;
 - Azure deployment;
 - benchmarks;
-- required independent human approvals.
+- required branch-protection approvals.
 
 The two historical Azure workflow files are not modified by PF-01.
 
 ## Authority / Invariants
 
 - Ali owns Git/GitHub history and final engineering decisions.
-- Antigravity may inspect, plan, edit explicitly approved files, run approved non-Git verification, and perform reviews.
-- Antigravity must not execute `git`, `gh`, `hub`, manipulate `.git`, create branches, stage, commit, push, open/merge PRs, or fabricate evidence.
+- Automation may inspect, plan, edit explicitly approved files, run approved non-Git verification, and perform reviews.
+- Automation must not execute `git`, `gh`, `hub`, manipulate `.git`, create branches, stage, commit, push, open/merge PRs, or fabricate evidence.
 - `main` is the authoritative integrated source branch.
 - Normal changes reach `main` through PRs.
 - Squash merge is the normal merge method.
-- No independent reviewer is fabricated for a solo-maintained repository.
+- Repository is solo-maintained; verification relies on explicit automated checks and disciplined self-review.
 - CI success is not claimed before CI exists.
 - Evidence is never fabricated.
 - Public claims must distinguish implemented behavior from planned direction.
@@ -140,7 +140,7 @@ The two historical Azure workflow files are not modified by PF-01.
 - [ ] Head branches are deleted after merge.
 - [ ] README/scaffold documentation distinguishes current implementation from planned architecture.
 - [ ] Stale BullMQ and `act` planning references are removed where applicable.
-- [ ] Antigravity adversarial review is completed.
+- [ ] Risk and failure-mode review is completed.
 - [ ] Findings are explicitly triaged.
 - [ ] Real evidence is recorded.
 - [ ] PF-01 merges through a squash PR.

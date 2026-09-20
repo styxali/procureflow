@@ -24,7 +24,7 @@ Create the first real ProcureFlow backend process and prove its HTTP and process
 - ADR-0003
 - repository verifier expansion
 - factual PF-03 evidence
-- adversarial review and finding triage
+- risk and failure-mode review and finding triage
 
 ## HTTP contract
 GET /health/live returns HTTP 200 application/json.

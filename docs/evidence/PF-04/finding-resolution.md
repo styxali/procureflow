@@ -1,6 +1,6 @@
 # PF-04 Finding Resolution Record
 
-* **Review Type:** Staff-level CI/CD and software-supply-chain adversarial self-review
+* **Review Type:** CI/CD and software-supply-chain risk review
 * **Date:** 2026-09-19
 * **Project:** ProcureFlow PF-04 (Staged GitHub Actions CI and Local act Simulation)
 

@@ -1,6 +1,6 @@
-# PF-01 Adversarial Review Findings
+# PF-01 Review Findings
 
-This document records the adversarial review conducted on the complete implementation of **ProcureFlow PF-01 — Repository Governance and AI-Assisted Delivery** from the perspective of a skeptical staff/principal engineer auditing repository safety, truthfulness, contract completeness, and governance invariants.
+This document records the risk and failure-mode review conducted on the complete implementation of **ProcureFlow PF-01 — Repository Governance and Delivery Workflow** auditing repository safety, truthfulness, contract completeness, and governance invariants.
 
 ---
 
@@ -33,7 +33,7 @@ This document records the adversarial review conducted on the complete implement
     --delete-branch-on-merge \
     --allow-update-branch
   ```
-* **Why It Matters**: Section 22 of the workflow guide reflects a draft snippet containing `--enable-issues`, `--allow-update-branch`, and `--squash-merge-commit-message=pr-title-description`. During Slice 2 correction, the human explicitly restricted repository mutations to only the four core approved merge/branch settings (`--enable-squash-merge`, `--enable-merge-commit=false`, `--enable-rebase-merge=false`, `--delete-branch-on-merge`). While `scripts/github/apply-repository-governance.sh` and `docs/evidence/PF-01/github-settings.md` correctly adhere to the four approved settings, the text in `PF-01-repository-governance.md` contains the broader preliminary snippet.
+* **Why It Matters**: Section 22 of the workflow guide reflects a draft snippet containing `--enable-issues`, `--allow-update-branch`, and `--squash-merge-commit-message=pr-title-description`. During Slice 2 correction, the maintainer explicitly restricted repository mutations to only the four core approved merge/branch settings (`--enable-squash-merge`, `--enable-merge-commit=false`, `--enable-rebase-merge=false`, `--delete-branch-on-merge`). While `scripts/github/apply-repository-governance.sh` and `docs/evidence/PF-01/github-settings.md` correctly adhere to the four approved settings, the text in `PF-01-repository-governance.md` contains the broader preliminary snippet.
 * **Recommended Correction**: In a future workflow alignment pass, update lines 1166–1174 of `docs/workflows/PF-01-repository-governance.md` to match the exact four settings implemented in `scripts/github/apply-repository-governance.sh`.
 * **Scope Classification**: `DEFER`
 
@@ -42,7 +42,7 @@ This document records the adversarial review conducted on the complete implement
 ### Finding PF01-REV-002: Historical Pre-Governance Workflows Use Floating Action Tags
 
 * **Severity**: `LOW`
-* **File(s)**: [.github/workflows/azure-runner-smoke.yml:21,48,75](file:///Users/dev/Desktop/Ali/Projects/procureflow/.github/workflows/azure-runner-smoke.yml#L21)
+* **File(s)**: `.github/workflows/azure-runner-smoke.yml:21,48,75` (historical)
 * **Exact Evidence**:
   ```yaml
   uses: azure/login@v2
@@ -101,7 +101,7 @@ This document records the adversarial review conducted on the complete implement
 
 ## Verification Executed
 
-The following non-Git, offline verification commands were executed during this adversarial review pass:
+The following non-Git, offline verification commands were executed during this review pass:
 
 1. **Shell Script Syntax Validation**:
    ```bash
@@ -159,7 +159,7 @@ The following non-Git, offline verification commands were executed during this a
    *Result*: Confirmed from `docs/evidence/PF-01/negative-test-output.txt` and verified in isolated temporary test harness that `verify.sh` fails closed with exit code `1` whenever a required governance file is missing.
 
 7. **Evidence & Settings Integrity**:
-   * Confirmed `docs/evidence/PF-01/github-settings.md` contains authentic human-executed output from `apply-repository-governance.sh` showing:
+   * Confirmed `docs/evidence/PF-01/github-settings.md` contains authentic maintainer-executed output from `apply-repository-governance.sh` showing:
      * `"deleteBranchOnMerge": true`
      * `"mergeCommitAllowed": false`
      * `"rebaseMergeAllowed": false`
@@ -174,6 +174,6 @@ The following non-Git, offline verification commands were executed during this a
 
 ## Merge Assessment
 
-Zero `BLOCKER` or `HIGH` severity findings were identified. The repository governance contracts, asymmetric human-AI authority boundaries, fail-closed offline verifier, and truthful evidence capture are fully established and verified.
+Zero `BLOCKER` or `HIGH` severity findings were identified. The repository governance contracts, maintainer ownership and execution boundaries, fail-closed offline verifier, and truthful evidence capture are fully established and verified.
 
 READY FOR FINDING TRIAGE

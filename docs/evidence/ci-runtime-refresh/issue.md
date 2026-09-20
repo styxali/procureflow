@@ -16,9 +16,9 @@ Refresh CI action dependencies to Node.js 24-compatible releases, migrate from l
 - [x] Existing Draft, Ready, main, manual quick, and manual full semantics remain unchanged.
 - [x] Repository verifier rejects moving action tags and enforces `pnpm/setup` SHA.
 - [x] Local act proof passes with platform mapping for `ubuntu-24.04`.
-- [ ] Hosted Ready PR Quick passes and Deep is skipped (pending human remote execution).
-- [ ] Hosted main Quick and Deep pass (pending human remote execution).
-- [ ] Node.js 20 action-runtime warnings are absent from the refreshed hosted runs (pending human remote verification).
+- [ ] Hosted Ready PR Quick passes and Deep is skipped (pending hosted CI execution).
+- [ ] Hosted main Quick and Deep pass (pending hosted CI execution).
+- [ ] Node.js 20 action-runtime warnings are absent from the refreshed hosted runs (pending hosted CI verification).
 
 ## Non-goals
 - No application changes.
@@ -28,4 +28,4 @@ Refresh CI action dependencies to Node.js 24-compatible releases, migrate from l
 - No Azure work.
 
 ## Authority
-Human owns Git and GitHub. Antigravity must not execute git, gh, hub, or modify .git.
+Maintainer owns Git and GitHub. Automated scripts must not execute git, gh, hub, or modify .git.
