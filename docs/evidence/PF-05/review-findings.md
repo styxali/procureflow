@@ -85,3 +85,9 @@ This document records the risk and failure-mode review of the PF-05 implementati
 - **Disposition:** ACCEPTED — FIXED IN PASS
 - **Description:** `infra/pgbouncer/userlist.txt` was tracked with synthetic plaintext credentials.
 - **Resolution:** Replaced with `infra/pgbouncer/userlist.txt.template` containing non-secret placeholders (`${PROCUREFLOW_APP_PASSWORD}`, `${POSTGRES_PASSWORD}`). Added `userlist.txt` to `.gitignore`, created `scripts/database/generate-pgbouncer-auth.mjs`, and updated `scripts/repository/verify.sh`.
+
+### PF05-REV-008: Fresh-Checkout Quick Validation Failure Due to Missing Explicit Prisma Client Generation
+- **Severity:** HIGH
+- **Disposition:** ACCEPTED — FIXED IN PASS
+- **Description:** Hosted run 35503010825 failed during Quick validation. Because `packages/database/src/generated` is properly gitignored and clean CI environments run `pnpm install --frozen-lockfile` without automatically running `prisma generate`, subsequent `eslint .` failed with 43 errors because `client.ts` imported from unresolved `./generated/prisma/client.js`.
+- **Resolution:** Updated `ci:quick` in `package.json` to explicitly invoke `pnpm run db:generate` before `lint` and `typecheck`. Added `**/src/generated/**` to `eslint.config.mjs` ignores and `.prettierignore` so generated boilerplate is not linted, while consumer files typecheck cleanly. Verified offline generation requires no database or Docker. Tested by deleting `packages/database/src/generated`, reproducing the exact 43 lint errors, and verifying clean `pnpm install --frozen-lockfile && pnpm ci:quick` pass.

@@ -25,26 +25,47 @@ All repository-owned quality gates execute completely and pass with zero errors:
 
 ---
 
-## 2. Remote Hosted CI Status (Pending Hosted Gate)
+## 2. Remote Hosted CI Status
 
 In strict accordance with the repository authority boundary:
 - **Absolute Rule:** Local automation does not execute `git`, `gh`, `hub`, or mutate `.git`.
 - **Sole Authority:** Ali (@styxali) exclusively owns Git, GitHub branch pushing, PR marking, workflow triggering, and merging.
 
-### Expected Hosted Gate Progression
+### Hosted Run 35503010825 (Initial Hosted Gate Failure)
 
-1. **Draft PR Push (feat/13-postgresql-18-foundation):**
-   - Workflow `.github/workflows/ci.yml` evaluates `event-pr-draft.json` conditions.
-   - Both `quick` and `deep` jobs are skipped at the job condition level.
+- **Event:** `workflow_dispatch` with `mode=full` on PR #15 branch `feat/13-postgresql-18-foundation-complete`.
+- **Run ID:** `35503010825`
+- **Result:** `Quick Validation` failed (exit code 1).
+- **Exact Root Cause:**
+  - `packages/database/src/generated/` is untracked by `.gitignore` (intended design).
+  - In a clean remote runner environment, `pnpm install --frozen-lockfile` installs dependencies but does not implicitly run `prisma generate`.
+  - `ci:quick` executed `eslint .` before generating the client.
+  - Files importing from `./generated/prisma/client.js` produced 43 unresolved type and unsafe member access errors.
+- **Local Reproduction & Fix:**
+  - Reproduced locally by deleting `packages/database/src/generated/` and running `eslint .`, which replicated the exact 43 errors.
+  - Updated `ci:quick` in `package.json` to explicitly run `pnpm run db:generate` before `lint` and `typecheck`:
+    ```json
+    "ci:quick": "pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck"
+    ```
+  - Added `**/src/generated/**` to `eslint.config.mjs` `ignores` and `.prettierignore`.
+  - Verified `pnpm run db:generate` operates offline without requiring PostgreSQL or Docker.
+  - Verified `rm -rf packages/database/src/generated && pnpm install --frozen-lockfile && pnpm ci:quick` succeeds cleanly.
+- **Hosted Status:** Correction verified locally; pending re-run by human maintainer. Hosted success is not yet claimed.
+
+---
+
+## 3. Expected Hosted Gate Progression
+
+1. **Draft PR Push (feat/13-postgresql-18-foundation-complete):**
+   - Workflow `.github/workflows/ci.yml` evaluates draft PR condition: skips all jobs.
    - **Cost:** 0 runner minutes allocated.
 
 2. **Ready for Review Transition:**
-   - When marked ready, `quick` executes on a clean GitHub-hosted `ubuntu-24.04` runner.
+   - `quick` executes on clean GitHub-hosted `ubuntu-24.04` runner: verifies governance, formats, generates Prisma client offline, lints, and typechecks.
    - `deep` is skipped.
 
 3. **Manual Full Dispatch (`mode=full`):**
-   - Maintainer can trigger `workflow_dispatch` with `mode=full` on branch `feat/13-postgresql-18-foundation` before merge.
-   - `quick` runs and passes.
+   - `quick` passes.
    - `deep` provisions an `ubuntu-24.04` runner, runs Testcontainers against real Docker daemon, compiles, and verifies smoke + budget.
 
 4. **Post-Merge to `main`:**

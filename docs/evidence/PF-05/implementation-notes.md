@@ -120,3 +120,18 @@ To eliminate conflicting dual timestamp ownership:
 | `test:smoke:api` | **PASS** | Compiled NestJS HTTP bootstrap & graceful shutdown |
 | `pnpm ci:deep` | **PASS** | Deep verification suite with 100% total coverage (with Compose down) |
 | `pnpm check` | **PASS** | Full clean CI gate pass (`ci:quick` + `ci:deep`) |
+
+---
+
+## 7. Clean-Workspace Explicit Prisma Generation in Quick Gate
+
+- **Finding (PF05-REV-008):** In hosted run 35503010825, Quick validation failed on a fresh runner because `packages/database/src/generated/` is untracked by Git (`.gitignore`). Running `pnpm install --frozen-lockfile` did not generate the Prisma client before `ci:quick` invoked `eslint .`, yielding 43 type resolution and unsafe member access errors.
+- **Resolution:**
+  - Integrated `pnpm run db:generate` into `ci:quick` prior to `lint` and `typecheck`:
+    ```json
+    "ci:quick": "pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck"
+    ```
+  - Added `**/src/generated/**` to `eslint.config.mjs` `ignores` and `.prettierignore`.
+  - Added `packages/*/src/generated` to root `clean` script.
+  - Verified `pnpm run db:generate` operates offline without requiring PostgreSQL or Docker.
+  - Verified clean execution: removed `packages/database/src/generated`, executed `pnpm install --frozen-lockfile && pnpm ci:quick`, and verified clean pass.

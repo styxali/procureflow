@@ -45,8 +45,13 @@ This document records the resolution of all findings identified during the PF-05
 - **Fix:** Created non-secret `infra/pgbouncer/userlist.txt.template` with placeholders, added `infra/pgbouncer/userlist.txt` to `.gitignore`, and created `scripts/database/generate-pgbouncer-auth.mjs` to generate the runtime auth file with 0600 permissions.
 - **Verification:** Verified `verify.sh` validates template existence and `.gitignore` coverage.
 
+### 8. PF05-REV-008: Explicit Prisma Generation in Clean Quick Gate
+- **Issue:** Hosted run 35503010825 failed in Quick validation on a fresh runner because `packages/database/src/generated` was untracked (as intended by `.gitignore`) and `ci:quick` executed `eslint .` before generating the Prisma client, triggering 43 unresolved type and unsafe member access errors.
+- **Fix:** Added `pnpm run db:generate` directly into `ci:quick` prior to `lint` and `typecheck` (`pnpm run repo:check && pnpm run format:check && pnpm run db:generate && pnpm run lint && pnpm run typecheck`). Added `**/src/generated/**` to `eslint.config.mjs` ignores and `.prettierignore`.
+- **Verification:** Verified offline generation requires no database connection. Deleted `packages/database/src/generated`, reproduced the exact 43 lint errors, and confirmed `pnpm install --frozen-lockfile && pnpm ci:quick` succeeds on a fresh workspace.
+
 ---
 
 ## Verification Summary
 
-All 7 identified findings were resolved with deterministic proofs. Zero open blockers or unaddressed items remain.
+All 8 identified findings were resolved with deterministic proofs. Zero open blockers or unaddressed items remain.
