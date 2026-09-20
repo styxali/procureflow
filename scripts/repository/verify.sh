@@ -202,6 +202,47 @@ REQUIRED_FILES=(
   "docs/evidence/PF-09/review-findings.md"
   "docs/evidence/PF-09/finding-resolution.md"
   "docs/evidence/PF-09/limitations.md"
+  "packages/database/prisma/migrations/20260922000000_rename_supplier_unique_index/migration.sql"
+  "apps/api/src/suppliers/suppliers.module.ts"
+  "apps/api/src/suppliers/domain/supplier.entity.ts"
+  "apps/api/src/suppliers/domain/supplier.entity.spec.ts"
+  "apps/api/src/suppliers/domain/supplier-code-conflict.error.ts"
+  "apps/api/src/suppliers/domain/invalid-supplier-cursor.error.ts"
+  "apps/api/src/suppliers/domain/organization-access-denied.error.ts"
+  "apps/api/src/suppliers/infrastructure/supplier-cursor.codec.ts"
+  "apps/api/src/suppliers/infrastructure/supplier-cursor.codec.spec.ts"
+  "apps/api/src/suppliers/infrastructure/prisma-supplier.repository.ts"
+  "apps/api/src/suppliers/infrastructure/prisma-supplier.repository.spec.ts"
+  "apps/api/src/suppliers/application/supplier.repository.ts"
+  "apps/api/src/suppliers/application/create-supplier.service.ts"
+  "apps/api/src/suppliers/application/create-supplier.service.spec.ts"
+  "apps/api/src/suppliers/application/list-suppliers.service.ts"
+  "apps/api/src/suppliers/application/list-suppliers.service.spec.ts"
+  "apps/api/src/suppliers/presentation/create-supplier.dto.ts"
+  "apps/api/src/suppliers/presentation/create-supplier.dto.spec.ts"
+  "apps/api/src/suppliers/presentation/list-suppliers-query.dto.ts"
+  "apps/api/src/suppliers/presentation/list-suppliers-query.dto.spec.ts"
+  "apps/api/src/suppliers/presentation/supplier-response.dto.ts"
+  "apps/api/src/suppliers/presentation/suppliers.controller.ts"
+  "apps/api/src/suppliers/presentation/suppliers.controller.spec.ts"
+  "apps/api/test/suppliers.e2e-spec.ts"
+  "docs/adr/0010-resolve-tenant-access-before-supplier-persistence.md"
+  "docs/guides/suppliers-api.md"
+  "docs/evidence/PF-10/before.md"
+  "docs/evidence/PF-10/issue.md"
+  "docs/evidence/PF-10/red.md"
+  "docs/evidence/PF-10/implementation-notes.md"
+  "docs/evidence/PF-10/migration-review.md"
+  "docs/evidence/PF-10/authorization-proof.md"
+  "docs/evidence/PF-10/rls-proof.md"
+  "docs/evidence/PF-10/pagination-proof.md"
+  "docs/evidence/PF-10/conflict-proof.md"
+  "docs/evidence/PF-10/oidc-integration-proof.md"
+  "docs/evidence/PF-10/compiled-smoke-proof.md"
+  "docs/evidence/PF-10/test-results.md"
+  "docs/evidence/PF-10/review-findings.md"
+  "docs/evidence/PF-10/finding-resolution.md"
+  "docs/evidence/PF-10/limitations.md"
 )
 
 for file in "${REQUIRED_FILES[@]}"; do
@@ -963,7 +1004,7 @@ else:
                     sql_content = f.read().strip()
                 if len(sql_content) == 0:
                     errors.append(f"Migration {md}/migration.sql is empty")
-                if "uuidv7()" not in sql_content:
+                if "CREATE TABLE" in sql_content and "uuidv7()" not in sql_content:
                     errors.append(f"Migration {md}/migration.sql must use PostgreSQL 18 uuidv7() default")
                 if "SET ROLE procureflow_owner;" not in sql_content:
                     errors.append(f"Migration {md}/migration.sql must set role to procureflow_owner")
@@ -1262,16 +1303,9 @@ if os.path.exists(tenant_helper_path):
 else:
     errors.append("packages/database/src/tenant.ts is missing")
 
-# 4. Absence of Supplier HTTP Endpoints (Strict Boundary)
-api_src = os.path.join(repo_root, "apps/api/src")
-supplier_routes = []
-for root, dirs, files in os.walk(api_src):
-    for f in files:
-        if "supplier" in f.lower() and (f.endswith(".controller.ts") or f.endswith(".service.ts") or f.endswith(".module.ts")):
-            supplier_routes.append(os.path.join(root, f))
-
-if supplier_routes:
-    errors.append(f"PF-08 must not expose supplier HTTP controllers or services prior to auth: {supplier_routes}")
+# 4. Supplier Table RLS Enforcement Invariants
+if not found_rls_migration:
+    errors.append("PF-08 supplier table RLS migration not found")
 
 # 5. Database Configuration: Runtime Identity Preservation
 config_path = os.path.join(repo_root, "packages/database/src/config.ts")
@@ -1421,15 +1455,15 @@ if os.path.exists(auth_tx_path):
 else:
     errors.append("packages/database/src/auth-transaction.ts is missing")
 
-# 6. Absence of Supplier HTTP Endpoints
-api_src = os.path.join(repo_root, "apps/api/src")
-supplier_routes = []
-for root, dirs, files in os.walk(api_src):
-    for f in files:
-        if "supplier" in f.lower() and (f.endswith(".controller.ts") or f.endswith(".service.ts") or f.endswith(".module.ts")):
-            supplier_routes.append(os.path.join(root, f))
-if supplier_routes:
-    errors.append(f"PF-09 must not expose supplier HTTP controllers or services prior to PF-10: {supplier_routes}")
+# 6. TenantAccessService Authorization Boundary
+auth_svc_path = os.path.join(repo_root, "apps/api/src/tenancy/tenant-access.service.ts")
+if os.path.exists(auth_svc_path):
+    with open(auth_svc_path, "r", encoding="utf-8") as f:
+        auth_svc_content = f.read()
+    if "runInAuthorizedTenantTransaction" not in auth_svc_content:
+        errors.append("tenant-access.service.ts must delegate to runInAuthorizedTenantTransaction")
+else:
+    errors.append("apps/api/src/tenancy/tenant-access.service.ts is missing")
 
 # 7. ADR-0009 Integrity
 adr9_path = os.path.join(repo_root, "docs/adr/0009-use-oidc-identities-and-internal-memberships.md")
@@ -1452,7 +1486,165 @@ else:
 EOF
 
 # ------------------------------------------------------------------------------
-# 13. Final Decision
+# 13. PF-10 Authenticated Tenant Supplier APIs
+# ------------------------------------------------------------------------------
+echo ""
+echo "--> 13. Verifying PF-10 Authenticated Tenant Supplier APIs invariants..."
+
+python3 - << 'EOF'
+import os
+import sys
+
+repo_root = os.getcwd()
+errors = []
+
+# 1. Supplier module hexagonal layers exist
+suppliers_dir = os.path.join(repo_root, "apps/api/src/suppliers")
+expected_layers = ["domain", "application", "infrastructure", "presentation"]
+for layer in expected_layers:
+    layer_path = os.path.join(suppliers_dir, layer)
+    if not os.path.isdir(layer_path):
+        errors.append(f"Supplier module missing layer: {layer}")
+
+# 2. ADR-0010 & Guide exist with required metadata
+adr10_path = os.path.join(repo_root, "docs/adr/0010-resolve-tenant-access-before-supplier-persistence.md")
+if os.path.exists(adr10_path):
+    with open(adr10_path, "r", encoding="utf-8") as f:
+        adr_content = f.read()
+    if "Ali (@styxali)" not in adr_content:
+        errors.append("ADR-0010 must specify Decision owner: Ali (@styxali)")
+    if "**Status:** Accepted" not in adr_content and "Status: Accepted" not in adr_content:
+        errors.append("ADR-0010 must declare Status: Accepted")
+else:
+    errors.append("ADR-0010 file is missing")
+
+guide_path = os.path.join(repo_root, "docs/guides/suppliers-api.md")
+if not os.path.exists(guide_path):
+    errors.append("docs/guides/suppliers-api.md is missing")
+
+# 3. No X-Organization-Id runtime trust in API runtime
+api_src = os.path.join(repo_root, "apps/api/src")
+for root, _, files in os.walk(api_src):
+    for file in files:
+        if file.endswith(".ts") and not file.endswith(".spec.ts"):
+            full_path = os.path.join(root, file)
+            with open(full_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            if "x-organization-id" in content.lower():
+                errors.append(f"Runtime code in {file} must NOT inspect or trust X-Organization-Id header")
+
+# 4. Supplier DTO Bounds: code 2-63, name 2-200
+create_dto_path = os.path.join(suppliers_dir, "presentation/create-supplier.dto.ts")
+if os.path.exists(create_dto_path):
+    with open(create_dto_path, "r", encoding="utf-8") as f:
+        dto_content = f.read()
+    if "63" not in dto_content or "2" not in dto_content:
+        errors.append("CreateSupplierDto must enforce length 2-63 for code")
+    if "200" not in dto_content:
+        errors.append("CreateSupplierDto must enforce length 2-200 for name")
+    if "toLowerCase" in dto_content:
+        errors.append("CreateSupplierDto must NOT silently lowercase caller code")
+else:
+    errors.append("create-supplier.dto.ts is missing")
+
+# 5. List limit contract: max 100, default 20
+list_dto_path = os.path.join(suppliers_dir, "presentation/list-suppliers-query.dto.ts")
+if os.path.exists(list_dto_path):
+    with open(list_dto_path, "r", encoding="utf-8") as f:
+        query_content = f.read()
+    if "100" not in query_content or "20" not in query_content:
+        errors.append("ListSuppliersQueryDto must specify default 20 and max 100")
+else:
+    errors.append("list-suppliers-query.dto.ts is missing")
+
+# 6. TenantAccessService used by Prisma Supplier Repository & explicit organizationId predicate
+repo_impl_path = os.path.join(suppliers_dir, "infrastructure/prisma-supplier.repository.ts")
+if os.path.exists(repo_impl_path):
+    with open(repo_impl_path, "r", encoding="utf-8") as f:
+        repo_content = f.read()
+    if "TenantAccessService" not in repo_content or "tenantAccessService.run" not in repo_content:
+        errors.append("PrismaSupplierRepository must execute queries through TenantAccessService")
+    if "organizationId" not in repo_content:
+        errors.append("PrismaSupplierRepository must include explicit organizationId predicate")
+    if "DATABASE_CLIENT" in repo_content:
+        errors.append("PrismaSupplierRepository must not inject raw DATABASE_CLIENT")
+else:
+    errors.append("prisma-supplier.repository.ts is missing")
+
+# 7. No direct DATABASE_CLIENT injection in entire suppliers module
+for root, _, files in os.walk(suppliers_dir):
+    for file in files:
+        if file.endswith(".ts") and not file.endswith(".spec.ts"):
+            full_path = os.path.join(root, file)
+            with open(full_path, "r", encoding="utf-8") as f:
+                c = f.read()
+            if "DATABASE_CLIENT" in c:
+                errors.append(f"Supplier runtime file {file} must not inject DATABASE_CLIENT directly")
+
+# 8. Cursor version and organization binding in codec
+cursor_codec_path = os.path.join(suppliers_dir, "infrastructure/supplier-cursor.codec.ts")
+if os.path.exists(cursor_codec_path):
+    with open(cursor_codec_path, "r", encoding="utf-8") as f:
+        codec_content = f.read()
+    if "version" not in codec_content or "organizationId" not in codec_content:
+        errors.append("supplier-cursor.codec.ts must bind cursor to version and organizationId")
+else:
+    errors.append("supplier-cursor.codec.ts is missing")
+
+# 9. Schema Canonical Unique Index Name
+schema_path = os.path.join(repo_root, "packages/database/prisma/schema.prisma")
+if os.path.exists(schema_path):
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema_content = f.read()
+    if 'map: "suppliers_organization_code_key"' not in schema_content:
+        errors.append('schema.prisma Supplier unique index must use canonical map: "suppliers_organization_code_key"')
+else:
+    errors.append("packages/database/prisma/schema.prisma is missing")
+
+# 10. Forward migration exists for renaming index
+rename_migration_path = os.path.join(repo_root, "packages/database/prisma/migrations/20260922000000_rename_supplier_unique_index/migration.sql")
+if os.path.exists(rename_migration_path):
+    with open(rename_migration_path, "r", encoding="utf-8") as f:
+        mig_content = f.read()
+    if 'ALTER INDEX "suppliers_organization_id_code_key"' not in mig_content or 'RENAME TO "suppliers_organization_code_key"' not in mig_content:
+        errors.append("Rename migration must ALTER INDEX ... RENAME TO ...")
+    if "DROP INDEX" in mig_content or "CREATE INDEX" in mig_content:
+        errors.append("Rename migration must not DROP/CREATE indexes")
+    if "RESET ROLE;" not in mig_content:
+        errors.append("Rename migration must execute RESET ROLE;")
+else:
+    errors.append("20260922000000_rename_supplier_unique_index/migration.sql is missing")
+
+# 11. No Supplier update/delete routes
+controller_path = os.path.join(suppliers_dir, "presentation/suppliers.controller.ts")
+if os.path.exists(controller_path):
+    with open(controller_path, "r", encoding="utf-8") as f:
+        ctrl_content = f.read()
+    if "@Put" in ctrl_content or "@Patch" in ctrl_content or "@Delete" in ctrl_content:
+        errors.append("SuppliersController must NOT define PUT, PATCH, or DELETE routes in PF-10")
+else:
+    errors.append("suppliers.controller.ts is missing")
+
+# 12. Generated Prisma output is ignored in .gitignore
+gitignore_path = os.path.join(repo_root, ".gitignore")
+if os.path.exists(gitignore_path):
+    with open(gitignore_path, "r", encoding="utf-8") as f:
+        gi_content = f.read()
+    if "packages/database/src/generated/" not in gi_content and "src/generated/" not in gi_content:
+        errors.append(".gitignore must ignore generated Prisma client output")
+else:
+    errors.append(".gitignore is missing")
+
+if errors:
+    for err in errors:
+        print(f"[FAIL] {err}", file=sys.stderr)
+    sys.exit(1)
+else:
+    print("[PASS] PF-10 Authenticated Tenant Supplier APIs invariants satisfied.")
+EOF
+
+# ------------------------------------------------------------------------------
+# 14. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then
