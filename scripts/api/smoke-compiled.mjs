@@ -194,12 +194,20 @@ export async function runHealthyProcessSmoke() {
         GRANT USAGE, SELECT ON SEQUENCES TO procureflow_app;
     `);
 
-    const migrationSqlPath = path.resolve(
-      repoRoot,
-      "packages/database/prisma/migrations/20260919000000_init_organizations/migration.sql",
-    );
-    const migrationSql = fs.readFileSync(migrationSqlPath, "utf8");
-    await adminClient.query(migrationSql);
+    const migrationsDir = path.resolve(repoRoot, "packages/database/prisma/migrations");
+    const migrationDirs = fs
+      .readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((dirent) => dirent.isDirectory())
+      .map((dirent) => dirent.name)
+      .sort();
+
+    for (const dir of migrationDirs) {
+      const migrationSqlPath = path.join(migrationsDir, dir, "migration.sql");
+      if (fs.existsSync(migrationSqlPath)) {
+        const migrationSql = fs.readFileSync(migrationSqlPath, "utf8");
+        await adminClient.query(migrationSql);
+      }
+    }
   } finally {
     await adminClient.end();
   }
@@ -276,6 +284,38 @@ export async function runHealthyProcessSmoke() {
       throw new Error(`Unexpected /health/ready body: ${readyRes.body}`);
     }
     console.log("[smoke-healthy] Response body verified:", JSON.stringify(readyBody));
+
+    console.log("[smoke-healthy] Verifying application runtime identity in PostgreSQL...");
+    const verifyClient = new Client({ connectionString: adminUri });
+    await verifyClient.connect();
+    try {
+      const activeAppConns = await verifyClient.query(
+        "SELECT usename, client_addr FROM pg_stat_activity WHERE datname = 'procureflow' AND usename = 'procureflow_app';",
+      );
+      if (activeAppConns.rows.length === 0) {
+        throw new Error(
+          "Application is not connected as restricted runtime role 'procureflow_app'!",
+        );
+      }
+      console.log(
+        `[smoke-healthy] Verified ${activeAppConns.rows.length} active connection(s) using restricted role: procureflow_app`,
+      );
+
+      const roleFlags = await verifyClient.query(
+        "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'procureflow_app';",
+      );
+      const appFlags = roleFlags.rows[0];
+      if (!appFlags || appFlags.rolsuper !== false || appFlags.rolbypassrls !== false) {
+        throw new Error(
+          "Runtime role 'procureflow_app' has unexpected superuser or bypassrls privileges!",
+        );
+      }
+      console.log(
+        "[smoke-healthy] Verified runtime role is restricted (NOSUPERUSER, NOBYPASSRLS).",
+      );
+    } finally {
+      await verifyClient.end();
+    }
 
     console.log("[smoke-healthy] Testing POST /v1/organizations (valid creation)...");
     const createRes = await postJson(`http://127.0.0.1:${port}/v1/organizations`, {
