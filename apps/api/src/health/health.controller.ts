@@ -3,7 +3,7 @@
 // Exposes process-only /health/live and database-backed /health/ready.
 // ==============================================================================
 
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, VERSION_NEUTRAL } from "@nestjs/common";
 import { HealthCheck, HealthCheckResult, HealthCheckService } from "@nestjs/terminus";
 import { DatabaseHealthIndicator } from "./database.health.js";
 
@@ -12,7 +12,7 @@ export interface HealthLiveResponse {
   readonly service: "procureflow-api";
 }
 
-@Controller("health")
+@Controller({ path: "health", version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(
     private readonly healthCheckService: HealthCheckService,

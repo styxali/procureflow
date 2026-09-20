@@ -1,53 +1,77 @@
-# PF-07 — First Business Vertical Slice: Create an Organization
+# PF-07 — First Business Vertical Slice: Organization Creation
 
 ## Outcome
-Ship POST /v1/organizations as the first complete business vertical slice.
-
-## Request path
-HTTP request -> URI versioning -> DTO validation -> controller -> application service -> repository port -> Prisma adapter -> PostgreSQL constraint -> HTTP response.
+Implement the first complete business vertical slice for ProcureFlow: Organization Creation (`POST /v1/organizations`), adhering to strict hexagonal architecture, statement atomicity, database-enforced uniqueness, and global URI versioning.
 
 ## Invariants
-- PostgreSQL owns slug uniqueness.
-- No check-before-insert.
-- No explicit transaction for one insert.
-- Domain and application layers remain framework-free.
-- Persistence vocabulary does not leak into HTTP.
-- Business routes are URI-versioned.
-- Health routes remain version-neutral.
-- Production and tests use the same configureApplication boundary.
+- **Layer Decoupling:** Domain and application layers are pure TypeScript with zero imports from `@nestjs/*`, `@prisma/*`, or `@procureflow/database`.
+- **Inverted Persistence:** Application service depends on `OrganizationRepository` port interface and `ORGANIZATION_REPOSITORY` symbol token.
+- **Direct Persistence Injection:** `PrismaOrganizationRepository` injects `DATABASE_CLIENT` directly. `DatabaseModule` exports `DATABASE_CLIENT` specifically for infrastructure persistence adapters.
+- **Statement Atomicity:** Exactly one direct creation attempt (`prisma.organization.create`). Zero pre-read queries (`findUnique`, `findFirst`, `count`), zero upserts, and zero application transactions.
+- **PostgreSQL Constraint Authority:** Slug uniqueness is enforced by the database index `organizations_slug_key`.
+- **Structured Error Translation:** Prisma `P2002` violations are mapped to domain-level `OrganizationSlugConflictError` using structured metadata without human-readable string parsing.
+- **URI Versioning:** Business routes are versioned under `/v1/`. Health probes (`/health/live`, `/health/ready`) remain unversioned and version-neutral.
+- **Strict Validation:** Global `ValidationPipe` configured with `whitelist: true`, `forbidNonWhitelisted: true`, `forbidUnknownValues: true`, and `stopAtFirstError: false`.
+- **Zero Schema Changes:** Uses existing PF-05 database migration history and schema unmodified.
 
-## HTTP contract
-- POST /v1/organizations
-- valid request -> 201
-- invalid request -> 400
-- duplicate slug -> 409
-
-## Validation contract
-- reject unknown properties
-- no implicit coercion
-- slug: 3-63 lowercase alphanumeric segments separated by single hyphens
-- name: trim first, then 2-200 characters
-- hide validation target/value details
-
-## Persistence contract
-- Prisma adapter performs one organization.create call.
-- Matching slug P2002 becomes OrganizationSlugConflictError.
-- Unknown/non-slug persistence failures are rethrown.
-- No schema or migration change.
-
-## Proof
-- unit architecture and validation tests
-- real PostgreSQL HTTP create proof
-- sequential duplicate proof
-- concurrent duplicate proof: [201, 409] and row count 1
-- compiled-process proof
-- local ci:quick / ci:deep / pnpm check
-- hosted Full before Ready
-- Ready PR Quick
-- main Quick + Deep after merge
+## Included
+- Domain entity `Organization` and domain error `OrganizationSlugConflictError`
+- Application port `OrganizationRepository` and use-case service `CreateOrganizationService`
+- Infrastructure adapter `PrismaOrganizationRepository` injecting `DATABASE_CLIENT`
+- Presentation DTOs `CreateOrganizationDto` and `OrganizationResponseDto`
+- Presentation controller `OrganizationsController` mapped to `POST /v1/organizations`
+- Shared application configuration boundary `configureApplication()`
+- Version-neutral decoration on `HealthController`
+- Comprehensive unit tests across domain, application, infrastructure, and presentation
+- Real PostgreSQL 18 Testcontainers integration tests verifying happy path, sequential/concurrent conflicts, validation errors, and version routing
+- Compiled process smoke test verification
+- ADR-0007, API guide, repository governance rules, and complete evidence suite
 
 ## Excluded
-- auth, RLS, tenancy enforcement
-- read/update/delete endpoints
-- idempotency, audit, events, outbox
-- RabbitMQ, Redis, telemetry, OpenAPI, public deployment
+- Read, update, delete, and list endpoints
+- Authentication, authorization, and tenant membership
+- Row-Level Security (RLS) policies
+- Message brokers (RabbitMQ) and caches (Redis)
+- Telemetry, tracing, and metrics instrumentation
+- Production deployment manifests
+
+## Required Gates
+- `pnpm repo:check`
+- `pnpm format:check`
+- `pnpm lint`
+- `pnpm typecheck`
+- `pnpm test:coverage` (100% threshold)
+- `pnpm test:smoke:api`
+- `pnpm ci:quick`
+- `pnpm ci:deep`
+- `pnpm check`
+
+---
+
+## Architecture Summary
+
+```
+HTTP POST /v1/organizations
+  │
+  ▼
+[ Presentation Layer ] (apps/api/src/organizations/presentation)
+  - OrganizationsController (@Controller({ path: 'organizations', version: '1' }))
+  - CreateOrganizationDto (whitespace trimming, slug regex, string length)
+  - OrganizationResponseDto (toOrganizationResponse serializer)
+  │
+  ▼
+[ Application Layer ] (apps/api/src/organizations/application)
+  - CreateOrganizationService (coordinates creation use-case)
+  - OrganizationRepository Port (Symbol token ORGANIZATION_REPOSITORY)
+  │
+  ▼
+[ Infrastructure Layer ] (apps/api/src/organizations/infrastructure)
+  - PrismaOrganizationRepository (implements OrganizationRepository)
+  - Injects DATABASE_CLIENT: PrismaClient directly
+  - Maps P2002 organizations_slug_key -> OrganizationSlugConflictError
+  │
+  ▼
+[ Database Engine ] (PostgreSQL 18)
+  - Table: organizations
+  - Constraints: organizations_pkey (UUIDv7), organizations_slug_key (UNIQUE slug)
+```

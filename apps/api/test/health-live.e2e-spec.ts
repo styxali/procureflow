@@ -3,6 +3,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
+import { configureApplication } from "../src/configure-application.js";
 
 describe("Health Liveness (e2e)", () => {
   let app: INestApplication;
@@ -13,6 +14,7 @@ describe("Health Liveness (e2e)", () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureApplication(app);
     await app.init();
   });
 
