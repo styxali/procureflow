@@ -1,14 +1,19 @@
-import fs from "node:fs";
+import crypto from "node:crypto";
+import http, { type Server as HttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { execSync } from "node:child_process";
 import type { Server } from "node:http";
 import path from "node:path";
 import { INestApplication } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { createDatabaseClient, type DatabaseClient } from "@procureflow/database";
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { AppModule } from "../src/app.module.js";
 import { configureApplication } from "../src/configure-application.js";
 import { DATABASE_CONFIG } from "../src/database/database.tokens.js";
+import { OIDC_CONFIGURATION } from "../src/auth/auth.tokens.js";
 
 interface OrganizationResponseBody {
   id: string;
@@ -27,11 +32,68 @@ interface ErrorResponseBody {
 describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers)", () => {
   let container: StartedPostgreSqlContainer;
   let appUri: string;
+  let migratorUri: string;
   let app: INestApplication;
   let adminClient: DatabaseClient;
 
+  let privateKey: crypto.KeyObject;
+  let publicKey: crypto.KeyObject;
+  let jwksServer: HttpServer;
+  let jwksUrl: string;
+  let validToken: string;
+  const oidcIssuer = "https://auth.procureflow.local/realms/procureflow";
+  const oidcAudience = "procureflow-api";
+  const keyId = "test-key-create-org";
+
   beforeAll(async () => {
-    // 1. Start disposable real PostgreSQL 18 container
+    // 1. Generate ephemeral RSA keypair and start JWKS server
+    const keys = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    privateKey = keys.privateKey;
+    publicKey = keys.publicKey;
+
+    const jwk = publicKey.export({ format: "jwk" }) as Record<string, unknown>;
+    jwk.kid = keyId;
+    jwk.use = "sig";
+    jwk.alg = "RS256";
+
+    jwksServer = http.createServer((req, res) => {
+      if (req.url === "/certs") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ keys: [jwk] }));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+
+    await new Promise<void>((resolve) => {
+      jwksServer.listen(0, "127.0.0.1", () => resolve());
+    });
+
+    const port = (jwksServer.address() as AddressInfo).port;
+    jwksUrl = `http://127.0.0.1:${port}/certs`;
+
+    validToken = jwt.sign(
+      {
+        iss: oidcIssuer,
+        sub: "user-creator-123",
+        aud: oidcAudience,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        email: "creator@example.com",
+        name: "Organization Creator",
+      },
+      privateKey,
+      {
+        algorithm: "RS256",
+        header: {
+          alg: "RS256",
+          typ: "JWT",
+          kid: keyId,
+        },
+      },
+    );
+
+    // 2. Start disposable real PostgreSQL 18 container
     container = await new PostgreSqlContainer("postgres:18.6-bookworm")
       .withDatabase("procureflow")
       .withUsername("postgres")
@@ -39,10 +101,10 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       .start();
 
     const host = container.getHost();
-    const port = container.getPort();
+    const pgPort = container.getPort();
     const adminUri = container.getConnectionUri();
 
-    // 2. Initialize ProcureFlow roles and schema permissions via admin Prisma client
+    // 3. Initialize ProcureFlow roles and schema permissions via admin Prisma client
     adminClient = createDatabaseClient({ connectionString: adminUri });
 
     await adminClient.prisma.$executeRawUnsafe(`
@@ -82,22 +144,32 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
         GRANT USAGE, SELECT ON SEQUENCES TO procureflow_app;
     `);
 
-    // 3. Deploy committed migration SQL directly using authoritative migration file
-    const migrationSqlPath = path.resolve(
-      __dirname,
-      "../../../packages/database/prisma/migrations/20260919000000_init_organizations/migration.sql",
-    );
-    const migrationSql = fs.readFileSync(migrationSqlPath, "utf8");
-    await adminClient.prisma.$executeRawUnsafe(migrationSql);
+    // 4. Deploy all committed migrations via direct migrator connection
+    migratorUri = `postgresql://procureflow_migrator:migrator_pass_123@${host}:${pgPort}/procureflow`;
+    appUri = `postgresql://procureflow_app:app_pass_123@${host}:${pgPort}/procureflow`;
 
-    appUri = `postgresql://procureflow_app:app_pass_123@${host}:${port}/procureflow`;
+    const dbPkgRoot = path.resolve(__dirname, "../../../packages/database");
+    execSync("pnpm prisma migrate deploy", {
+      cwd: dbPkgRoot,
+      env: {
+        ...process.env,
+        DIRECT_DATABASE_URL: migratorUri,
+      },
+      stdio: "pipe",
+    });
 
-    // 4. Bootstrap Nest application with configureApplication boundary
+    // 5. Bootstrap Nest application with configureApplication boundary
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(DATABASE_CONFIG)
       .useValue({ databaseUrl: appUri })
+      .overrideProvider(OIDC_CONFIGURATION)
+      .useValue({
+        issuer: oidcIssuer,
+        audience: oidcAudience,
+        jwksUrl,
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -112,16 +184,31 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
     if (adminClient) {
       await adminClient.close();
     }
+    if (jwksServer) {
+      await new Promise<void>((resolve) => jwksServer.close(() => resolve()));
+    }
     if (container) {
       await container.stop();
     }
   }, 60000);
 
   describe("A. Real Create Path", () => {
+    it("rejects unauthenticated request with HTTP 401 Unauthorized", async () => {
+      const server = app.getHttpServer() as Server;
+      await request(server)
+        .post("/v1/organizations")
+        .send({
+          slug: "unauth-org",
+          name: "Unauth Org",
+        })
+        .expect(401);
+    });
+
     it("creates an organization, trims name, returns 201 with public contract, and persists to PostgreSQL", async () => {
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "solidstorm",
           name: " SolidStorm ",
@@ -141,7 +228,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       expect(new Date(body.createdAt).toISOString()).toBe(body.createdAt);
       expect(new Date(body.updatedAt).toISOString()).toBe(body.updatedAt);
 
-      // Direct PostgreSQL verification
+      // Direct PostgreSQL verification: organization row
       const dbRows = await adminClient.prisma.organization.findMany({
         where: { slug: "solidstorm" },
       });
@@ -150,6 +237,19 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       expect(row?.slug).toBe("solidstorm");
       expect(row?.name).toBe("SolidStorm");
       expect(row?.id).toBe(body.id);
+
+      // Direct PostgreSQL verification: creator user and OWNER membership
+      const user = await adminClient.prisma.user.findFirst({
+        where: { authIssuer: oidcIssuer, authSubject: "user-creator-123" },
+      });
+      expect(user).not.toBeNull();
+      expect(user?.email).toBe("creator@example.com");
+
+      const membership = await adminClient.prisma.organizationMembership.findFirst({
+        where: { organizationId: body.id, userId: user!.id },
+      });
+      expect(membership).not.toBeNull();
+      expect(membership?.role).toBe("OWNER");
     });
   });
 
@@ -160,6 +260,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       // 1. Initial create -> 201
       await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "alpha-corp",
           name: "Alpha Corp",
@@ -169,6 +270,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       // 2. Sequential duplicate attempt -> 409
       const dupResponse = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "alpha-corp",
           name: "Alpha Corp Duplicate",
@@ -207,9 +309,11 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const [resA, resB] = await Promise.all([
         request(server)
           .post("/v1/organizations")
+          .set("Authorization", `Bearer ${validToken}`)
           .send({ slug: concurrentSlug, name: "Concurrent Race A" }),
         request(server)
           .post("/v1/organizations")
+          .set("Authorization", `Bearer ${validToken}`)
           .send({ slug: concurrentSlug, name: "Concurrent Race B" }),
       ]);
 
@@ -238,6 +342,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "clean-slug",
           name: "Clean Name",
@@ -256,6 +361,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "whitespace-test",
           name: "      ",
@@ -270,6 +376,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "short-name-test",
           name: "   Z   ",
@@ -284,6 +391,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "UPPERCASE-SLUG",
           name: "Valid Corp",
@@ -298,6 +406,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       const server = app.getHttpServer() as Server;
       const response = await request(server)
         .post("/v1/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({
           slug: "-leading-hyphen",
           name: "Valid Corp",
@@ -324,6 +433,7 @@ describe("POST /v1/organizations Integration Proof (PostgreSQL 18 Testcontainers
       // Unversioned business route does not exist
       await request(server)
         .post("/organizations")
+        .set("Authorization", `Bearer ${validToken}`)
         .send({ slug: "no-version", name: "No Version" })
         .expect(404);
     });

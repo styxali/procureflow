@@ -1,4 +1,8 @@
-import { readRequiredEnvironmentVariable, MissingEnvironmentVariableError } from "./index.js";
+import {
+  readRequiredEnvironmentVariable,
+  readOptionalEnvironmentVariable,
+  MissingEnvironmentVariableError,
+} from "./index.js";
 
 describe("readRequiredEnvironmentVariable", () => {
   it("returns an existing non-empty value unchanged", () => {
@@ -78,5 +82,25 @@ describe("MissingEnvironmentVariableError", () => {
     expect(error.variableName).toBe("API_SECRET");
     expect(error.message).toContain("API_SECRET");
     expect(error.message).not.toContain(rawWhitespace);
+  });
+});
+
+describe("readOptionalEnvironmentVariable", () => {
+  it("returns configured value when present and non-empty", () => {
+    const env = { OIDC_ISSUER: "https://auth.custom.com" };
+    const val = readOptionalEnvironmentVariable("OIDC_ISSUER", "https://default.com", env);
+    expect(val).toBe("https://auth.custom.com");
+  });
+
+  it("returns fallback value when variable is missing", () => {
+    const env = {};
+    const val = readOptionalEnvironmentVariable("OIDC_ISSUER", "https://default.com", env);
+    expect(val).toBe("https://default.com");
+  });
+
+  it("returns fallback value when variable is empty or whitespace", () => {
+    const env = { OIDC_ISSUER: "   " };
+    const val = readOptionalEnvironmentVariable("OIDC_ISSUER", "https://default.com", env);
+    expect(val).toBe("https://default.com");
   });
 });

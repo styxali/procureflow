@@ -5,6 +5,7 @@
 // ==============================================================================
 
 import { Organization } from "../domain/organization.entity.js";
+import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 
 export interface CreateOrganizationParams {
   readonly slug: string;
@@ -12,7 +13,10 @@ export interface CreateOrganizationParams {
 }
 
 export interface OrganizationRepository {
-  create(params: CreateOrganizationParams): Promise<Organization>;
+  create(
+    params: CreateOrganizationParams,
+    principal: AuthenticatedPrincipal,
+  ): Promise<Organization>;
 }
 
 export const ORGANIZATION_REPOSITORY = Symbol("ORGANIZATION_REPOSITORY");

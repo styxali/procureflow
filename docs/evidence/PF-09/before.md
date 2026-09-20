@@ -1,12 +1,15 @@
 # PF-09 Starting State
 
-- Captured: 2026-09-20T17:20:53Z
-- Base main SHA: 05c8bb44367f5953fa154746b02fa2c127a88983
-- Branch SHA: 05c8bb44367f5953fa154746b02fa2c127a88983
-- Node: v25.6.0
+- Captured: 2026-09-20T17:20:54Z
+- Node: v24.18.0
 - pnpm: 11.15.1
-- PF-08 is merged and post-merge verified.
-- PostgreSQL RLS and transaction-local tenant context already exist.
-- Supplier is the first RLS-protected tenant-owned table.
-- No authenticated human identity or organization-membership proof exists yet.
-- Historical Step 9 is design input; current repository versions, paths, database conventions, and CI contracts are authoritative.
+- PostgreSQL: 18.6-bookworm
+- Prisma: 7.10.0
+- PF-08 PostgreSQL RLS and Supplier tenant isolation is implemented and verified.
+- Prior to PF-09:
+  - No authentication mechanism existed; `POST /v1/organizations` was an open, unauthenticated endpoint.
+  - No `User` entity or internal identity provisioning existed.
+  - No `OrganizationMembership` entity or role model (`OWNER`, `MEMBER`) existed.
+  - No OIDC JWT verification, Passport strategy, or authentication guard was in place.
+  - No `TenantAccessService` gateway existed.
+  - Database tenancy relied exclusively on `runInTenantTransaction` without prior membership verification.

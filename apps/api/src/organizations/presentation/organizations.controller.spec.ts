@@ -2,11 +2,16 @@ import { ConflictException, HttpStatus } from "@nestjs/common";
 import { CreateOrganizationService } from "../application/create-organization.service.js";
 import { Organization } from "../domain/organization.entity.js";
 import { OrganizationSlugConflictError } from "../domain/organization-slug-conflict.error.js";
+import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 import { OrganizationsController } from "./organizations.controller.js";
 
 describe("OrganizationsController", () => {
   let mockService: { execute: jest.Mock };
   let controller: OrganizationsController;
+  const mockPrincipal = new AuthenticatedPrincipal({
+    authIssuer: "https://auth.example.com",
+    authSubject: "user-123",
+  });
 
   beforeEach(() => {
     mockService = {
@@ -27,16 +32,22 @@ describe("OrganizationsController", () => {
 
     mockService.execute.mockResolvedValue(domainOrg);
 
-    const response = await controller.create({
-      slug: "solidstorm",
-      name: "SolidStorm",
-    });
+    const response = await controller.create(
+      {
+        slug: "solidstorm",
+        name: "SolidStorm",
+      },
+      mockPrincipal,
+    );
 
     expect(mockService.execute).toHaveBeenCalledTimes(1);
-    expect(mockService.execute).toHaveBeenCalledWith({
-      slug: "solidstorm",
-      name: "SolidStorm",
-    });
+    expect(mockService.execute).toHaveBeenCalledWith(
+      {
+        slug: "solidstorm",
+        name: "SolidStorm",
+      },
+      mockPrincipal,
+    );
 
     expect(response).toEqual({
       id: "0191f68e-5b23-7a91-912b-280145c2cf8e",
@@ -52,10 +63,13 @@ describe("OrganizationsController", () => {
 
     let thrownError: unknown;
     try {
-      await controller.create({
-        slug: "solidstorm",
-        name: "SolidStorm",
-      });
+      await controller.create(
+        {
+          slug: "solidstorm",
+          name: "SolidStorm",
+        },
+        mockPrincipal,
+      );
     } catch (error: unknown) {
       thrownError = error;
     }
@@ -83,10 +97,13 @@ describe("OrganizationsController", () => {
     mockService.execute.mockRejectedValue(unexpected);
 
     await expect(
-      controller.create({
-        slug: "solidstorm",
-        name: "SolidStorm",
-      }),
+      controller.create(
+        {
+          slug: "solidstorm",
+          name: "SolidStorm",
+        },
+        mockPrincipal,
+      ),
     ).rejects.toThrow(unexpected);
   });
 });

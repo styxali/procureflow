@@ -32,8 +32,21 @@ export {
 } from "./tenant.js";
 
 export {
+  runInAuthenticatedTransaction,
+  runInAuthorizedTenantTransaction,
+  OrganizationMembershipRequiredError,
+  type AuthenticatedIdentity,
+  type AuthenticatedTransactionOptions,
+  type AuthorizedTenantContext,
+  type DatabaseClientLike,
+} from "./auth-transaction.js";
+
+export {
   PrismaClient,
   Prisma,
+  OrganizationRole,
   type Organization,
   type Supplier,
+  type User,
+  type OrganizationMembership,
 } from "./generated/prisma/client.js";

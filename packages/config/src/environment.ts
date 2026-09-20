@@ -21,3 +21,22 @@ export function readRequiredEnvironmentVariable(
 
   return value;
 }
+
+export function readOptionalEnvironmentVariable(
+  name: string,
+  fallback: string,
+  environment: Record<string, string | undefined> = process.env,
+): string {
+  const value = environment[name];
+
+  if (value === undefined || value.trim() === "") {
+    return fallback;
+  }
+
+  return value;
+}
+
+export const DEFAULT_DEV_OIDC_ISSUER = "http://localhost:8080/realms/procureflow";
+export const DEFAULT_DEV_OIDC_AUDIENCE = "procureflow-api";
+export const DEFAULT_DEV_OIDC_JWKS_URL =
+  "http://localhost:8080/realms/procureflow/protocol/openid-connect/certs";

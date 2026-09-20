@@ -5,6 +5,7 @@
 // ==============================================================================
 
 import { Organization } from "../domain/organization.entity.js";
+import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 import type {
   CreateOrganizationParams,
   OrganizationRepository,
@@ -14,9 +15,12 @@ export class CreateOrganizationService {
   constructor(private readonly repository: OrganizationRepository) {}
 
   /**
-   * Executes organization creation through the repository port.
+   * Executes organization creation through the repository port with creator principal.
    */
-  async execute(params: CreateOrganizationParams): Promise<Organization> {
-    return this.repository.create(params);
+  async execute(
+    params: CreateOrganizationParams,
+    principal: AuthenticatedPrincipal,
+  ): Promise<Organization> {
+    return this.repository.create(params, principal);
   }
 }
