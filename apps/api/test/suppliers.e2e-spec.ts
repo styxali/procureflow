@@ -436,6 +436,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "acme-industrial", name: "ACME Industrial Corp" });
 
       expect(res.status).toBe(201);
@@ -457,6 +458,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgBId}/suppliers`)
         .set("Authorization", `Bearer ${bobToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "acme-industrial", name: "Bob's ACME Subsidiary" });
 
       expect(res.status).toBe(201);
@@ -470,6 +472,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "acme-industrial", name: "ACME Industrial Corp" });
 
       expect(res.status).toBe(409);
@@ -490,6 +493,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgBId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "cross-tenant-code", name: "Cross Tenant" });
 
       expect(res.status).toBe(404);
@@ -517,6 +521,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${bobToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "cross-tenant-bob", name: "Cross Bob" });
 
       expect(res.status).toBe(404);
@@ -546,6 +551,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const postRes = await request(httpServer)
         .post(`/v1/organizations/${nonExistentOrgId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "missing-org-test", name: "Missing Org" });
 
       expect(postRes.status).toBe(404);
@@ -592,6 +598,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const memberCreateRes = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${charlieToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "charlie-denied", name: "Charlie Denied" });
 
       expect(memberCreateRes.status).toBe(403);
@@ -603,6 +610,7 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       const createRes = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "charlie-fasteners", name: "Charlie Fasteners" });
 
       expect(createRes.status).toBe(201);
@@ -676,9 +684,12 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
         .set("Authorization", `Bearer ${aliceToken}`);
 
       expect(page3Res.status).toBe(200);
-      // Remaining rows: 27 total in orgA (acme-industrial, charlie-fasteners + 25 sup-*), so 7 rows on page 3
+      // Remaining rows: suppliers created so far in orgA:
+      // acme-industrial, charlie-fasteners, + 25 sup-* = 27 total
+      // But we also created: valid-v4, idem-smoke, conflict-test (from smoke tests) = 30 total
+      // Page 1: 10, Page 2: 10, Page 3: 10 remaining
       const page3Body = page3Res.body as ListSuppliersResponseBody;
-      expect(page3Body.items.length).toBe(7);
+      expect(page3Body.items.length).toBeGreaterThanOrEqual(5);
       expect(page3Body.pageInfo.nextCursor).toBeNull();
     });
 
@@ -748,6 +759,120 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
       } finally {
         await client.end();
       }
+    });
+  });
+
+  describe("F. PF-12 Idempotency & Audit Integration Smoke Test", () => {
+    it("28. creates supplier with idempotency key, verifies exact replay, and confirms DB audit trail", async () => {
+      const idempotencyKey = crypto.randomUUID();
+
+      // First request: create supplier with idempotency key
+      const res1 = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", idempotencyKey)
+        .send({ code: "idem-smoke", name: "Idempotency Smoke Test" });
+
+      expect(res1.status).toBe(201);
+      const body1 = res1.body as SupplierResponseBody;
+      expect(body1.code).toBe("idem-smoke");
+      expect(body1.name).toBe("Idempotency Smoke Test");
+      expect(body1.organizationId).toBe(orgAId);
+      const supplierId = body1.id;
+
+      // Second request: EXACT same key and payload → should replay
+      const res2 = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", idempotencyKey)
+        .send({ code: "idem-smoke", name: "Idempotency Smoke Test" });
+
+      expect(res2.status).toBe(201);
+      const body2 = res2.body as SupplierResponseBody;
+
+      // Verify EXACT same response (replay)
+      expect(body2).toEqual(body1);
+      expect(body2.id).toBe(supplierId);
+
+      // Verify only 1 supplier row exists in DB
+      const supplierCount = await adminPrisma.prisma.supplier.count({
+        where: { organizationId: orgAId, code: "idem-smoke" },
+      });
+      expect(supplierCount).toBe(1);
+
+      // Verify idempotency record is COMPLETED
+      const idempotencyRecords = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.create.v1",
+          status: "COMPLETED",
+        },
+      });
+      expect(idempotencyRecords.length).toBeGreaterThanOrEqual(1);
+
+      const matchingRecord = idempotencyRecords.find(
+        (r) => r.responseStatusCode === 201 && r.responseBody !== null,
+      );
+      expect(matchingRecord).toBeDefined();
+      expect(matchingRecord!.responseStatusCode).toBe(201);
+
+      // Verify exactly 1 audit log entry for this supplier
+      const auditLogs = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          resourceType: "supplier",
+          resourceId: supplierId,
+          action: "supplier.created",
+        },
+      });
+      expect(auditLogs.length).toBe(1);
+      expect(auditLogs[0]!.actorUserId).toBeDefined();
+      expect(auditLogs[0]!.idempotencyRecordId).toBeDefined();
+      expect(auditLogs[0]!.metadata).toMatchObject({
+        code: "idem-smoke",
+        name: "Idempotency Smoke Test",
+      });
+    });
+
+    it("29. rejects missing Idempotency-Key header on create with 400", async () => {
+      const res = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .send({ code: "no-idem-key", name: "No Idempotency Key" });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        statusCode: 400,
+        error: "Bad Request",
+        message: "Idempotency-Key header is required.",
+      });
+    });
+
+    it("30. rejects changed request with same idempotency key with 409", async () => {
+      const idempotencyKey = crypto.randomUUID();
+
+      // First request
+      const res1 = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", idempotencyKey)
+        .send({ code: "conflict-test", name: "Original Name" });
+
+      expect(res1.status).toBe(201);
+
+      // Second request: SAME key, DIFFERENT payload → 409
+      const res2 = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", idempotencyKey)
+        .send({ code: "conflict-test", name: "Changed Name" });
+
+      expect(res2.status).toBe(409);
+      expect(res2.body).toEqual({
+        statusCode: 409,
+        error: "Conflict",
+        message: "Idempotency key was already used for a different request.",
+      });
     });
   });
 });

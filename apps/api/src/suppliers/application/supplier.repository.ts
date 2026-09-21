@@ -10,6 +10,7 @@ export interface CreateSupplierParams {
   readonly organizationId: string;
   readonly code: string;
   readonly name: string;
+  readonly idempotencyKey: string;
 }
 
 export interface ListSuppliersOptions {

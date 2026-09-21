@@ -1,6 +1,6 @@
 // ==============================================================================
 // AppModule
-// Root application module composing DatabaseModule and HealthModule.
+// Root application module composing all feature and infrastructure modules.
 // ==============================================================================
 
 import { Module } from "@nestjs/common";
@@ -12,6 +12,8 @@ import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { SuppliersModule } from "./suppliers/suppliers.module.js";
 import { AuthorizationModule } from "./authorization/authorization.module.js";
 import { MembershipsModule } from "./memberships/memberships.module.js";
+import { IdempotencyModule } from "./idempotency/idempotency.module.js";
+import { AuditModule } from "./audit/audit.module.js";
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { MembershipsModule } from "./memberships/memberships.module.js";
     SuppliersModule,
     AuthorizationModule,
     MembershipsModule,
+    IdempotencyModule,
+    AuditModule,
   ],
 })
 export class AppModule {}

@@ -8,14 +8,16 @@ generator client {
 }
 
 model Organization {
-  id          String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug        String                   @unique @db.VarChar(63)
-  name        String                   @db.VarChar(200)
-  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
-  suppliers   Supplier[]
-  memberships OrganizationMembership[]
-  invitations OrganizationInvitation[]
+  id                  String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug                String                   @unique @db.VarChar(63)
+  name                String                   @db.VarChar(200)
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
+  suppliers           Supplier[]
+  memberships         OrganizationMembership[]
+  invitations         OrganizationInvitation[]
+  idempotencyRecords  IdempotencyRecord[]
+  auditLogEntries     AuditLogEntry[]
 
   @@map("organizations")
 }
@@ -45,6 +47,8 @@ model User {
   memberships         OrganizationMembership[]
   createdInvitations  OrganizationInvitation[] @relation("CreatedInvitations")
   acceptedInvitations OrganizationInvitation[] @relation("AcceptedInvitations")
+  idempotencyRecords  IdempotencyRecord[]
+  auditLogEntries     AuditLogEntry[]
 
   @@unique([authIssuer, authSubject], map: "users_auth_issuer_auth_subject_key")
   @@map("users")
@@ -92,4 +96,51 @@ model OrganizationInvitation {
   @@index([invitedEmail], map: "organization_invitations_invited_email_idx")
   @@index([expiresAt], map: "organization_invitations_expires_at_idx")
   @@map("organization_invitations")
+}
+
+model IdempotencyRecord {
+  id                 String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String               @map("organization_id") @db.Uuid
+  actorUserId        String               @map("actor_user_id") @db.Uuid
+  operation          String               @db.VarChar(100)
+  keyHash            String               @map("key_hash") @db.Char(64)
+  requestFingerprint String               @map("request_fingerprint") @db.Char(64)
+  status             String               @default("IN_PROGRESS") @db.VarChar(20)
+  responseStatusCode Int?                 @map("response_status_code") @db.SmallInt
+  responseBody       Json?                @map("response_body")
+  completedAt        DateTime?            @map("completed_at") @db.Timestamptz(6)
+  expiresAt          DateTime             @map("expires_at") @db.Timestamptz(6)
+  supersededAt       DateTime?            @map("superseded_at") @db.Timestamptz(6)
+  supersededById     String?              @map("superseded_by_id") @db.Uuid
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actorUser          User                 @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  supersededBy       IdempotencyRecord?   @relation("Supersession", fields: [supersededById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  supersedes         IdempotencyRecord[]  @relation("Supersession")
+  auditLogEntries    AuditLogEntry[]
+
+  @@unique([organizationId, actorUserId, operation, keyHash], map: "idempotency_records_scope_key")
+  @@index([expiresAt], map: "idempotency_records_expires_at_idx")
+  @@index([organizationId], map: "idempotency_records_organization_id_idx")
+  @@map("idempotency_records")
+}
+
+model AuditLogEntry {
+  id                  String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId      String             @map("organization_id") @db.Uuid
+  actorUserId         String             @map("actor_user_id") @db.Uuid
+  action              String             @db.VarChar(100)
+  resourceType        String             @map("resource_type") @db.VarChar(100)
+  resourceId          String             @map("resource_id") @db.Uuid
+  metadata            Json               @default("{}") @db.JsonB
+  idempotencyRecordId String?            @map("idempotency_record_id") @db.Uuid
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actorUser           User               @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  idempotencyRecord   IdempotencyRecord? @relation(fields: [idempotencyRecordId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([organizationId], map: "audit_log_entries_organization_id_idx")
+  @@index([resourceType, resourceId], map: "audit_log_entries_resource_idx")
+  @@map("audit_log_entries")
 }

@@ -51,4 +51,6 @@ export {
   type User,
   type OrganizationMembership,
   type OrganizationInvitation,
+  type IdempotencyRecord,
+  type AuditLogEntry,
 } from "./generated/prisma/client.js";

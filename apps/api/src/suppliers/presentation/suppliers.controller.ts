@@ -3,6 +3,7 @@
 // HTTP controller handling /v1/organizations/:organizationId/suppliers endpoints.
 // Enforces JWT authentication, UUIDv7 route validation, TenantAccessService resolution,
 // and consistent 404 responses for missing/inaccessible organizations.
+// POST requires a valid UUIDv4 Idempotency-Key header.
 // ==============================================================================
 
 import {
@@ -12,6 +13,7 @@ import {
   Body,
   Param,
   Query,
+  Headers,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -29,6 +31,7 @@ import { ListSuppliersService } from "../application/list-suppliers.service.js";
 import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
 import { OrganizationPermissionDeniedError } from "../../authorization/domain/organization-permission-denied.error.js";
+import { IdempotencyKeyConflictError } from "../../idempotency/domain/idempotency-key-conflict.error.js";
 import {
   decodeSupplierCursor,
   encodeSupplierCursor,
@@ -42,6 +45,8 @@ import {
   type SupplierResponse,
   type ListSuppliersResponse,
 } from "./supplier-response.dto.js";
+
+const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Controller({ path: "organizations/:organizationId/suppliers", version: "1" })
 @UseGuards(JwtAuthGuard)
@@ -57,19 +62,46 @@ export class SuppliersController {
     @Param("organizationId", new ParseUUIDPipe()) organizationId: string,
     @Body() dto: CreateSupplierDto,
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Headers("idempotency-key") idempotencyKey?: string,
   ): Promise<SupplierResponse> {
+    if (!idempotencyKey || idempotencyKey.trim().length === 0) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        error: "Bad Request",
+        message: "Idempotency-Key header is required.",
+      });
+    }
+
+    const trimmedKey = idempotencyKey.trim();
+    if (!UUID_V4_REGEX.test(trimmedKey)) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        error: "Bad Request",
+        message: "Idempotency-Key header must be a valid UUIDv4.",
+      });
+    }
+
     try {
       const supplier = await this.createSupplierService.execute(
         {
           organizationId,
           code: dto.code,
           name: dto.name,
+          idempotencyKey: trimmedKey,
         },
         principal,
       );
 
       return toSupplierResponse(supplier);
     } catch (error: unknown) {
+      if (error instanceof IdempotencyKeyConflictError) {
+        throw new ConflictException({
+          statusCode: HttpStatus.CONFLICT,
+          error: "Conflict",
+          message: "Idempotency key was already used for a different request.",
+        });
+      }
+
       if (error instanceof SupplierCodeConflictError) {
         throw new ConflictException({
           statusCode: HttpStatus.CONFLICT,
