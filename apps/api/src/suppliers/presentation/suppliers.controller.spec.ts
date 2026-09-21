@@ -14,6 +14,7 @@ import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.erro
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
 import { OrganizationPermissionDeniedError } from "../../authorization/domain/organization-permission-denied.error.js";
 import { OrganizationPermission } from "../../authorization/domain/organization-permission.js";
+import { IdempotencyKeyConflictError } from "../../idempotency/domain/idempotency-key-conflict.error.js";
 import { encodeSupplierCursor } from "../infrastructure/supplier-cursor.codec.js";
 import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
 
@@ -28,6 +29,7 @@ describe("SuppliersController", () => {
   });
 
   const orgId = "0191eb5a-3c22-7901-8fb5-03716d654321";
+  const validIdempotencyKey = "550e8400-e29b-41d4-a716-446655440000";
 
   beforeEach(async () => {
     mockCreateService = { execute: jest.fn() };
@@ -45,7 +47,7 @@ describe("SuppliersController", () => {
   });
 
   describe("create", () => {
-    it("successfully creates a supplier and returns explicit public response shape", async () => {
+    it("successfully creates a supplier with valid Idempotency-Key", async () => {
       const now = new Date();
       const mockSupplier = new Supplier({
         id: "0191eb5a-3c22-7901-8fb5-03716d123456",
@@ -62,6 +64,7 @@ describe("SuppliersController", () => {
         orgId,
         { code: "acme-industrial", name: "ACME Industrial" },
         mockPrincipal,
+        validIdempotencyKey,
       );
 
       expect(response).toEqual({
@@ -72,9 +75,84 @@ describe("SuppliersController", () => {
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       });
+
+      expect(mockCreateService.execute).toHaveBeenCalledWith(
+        {
+          organizationId: orgId,
+          code: "acme-industrial",
+          name: "ACME Industrial",
+          idempotencyKey: validIdempotencyKey,
+        },
+        mockPrincipal,
+      );
     });
 
-    it("translates SupplierCodeConflictError to HTTP 409 ConflictException", async () => {
+    it("throws BadRequestException when Idempotency-Key header is missing", async () => {
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+          undefined,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("throws BadRequestException when Idempotency-Key header is empty", async () => {
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+          "",
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("throws BadRequestException when Idempotency-Key is not a valid UUIDv4", async () => {
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+          "not-a-uuid",
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("rejects UUIDv1 as invalid Idempotency-Key", async () => {
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+          "550e8400-e29b-11d4-a716-446655440000", // version 1
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it("translates IdempotencyKeyConflictError to HTTP 409", async () => {
+      mockCreateService.execute.mockRejectedValue(
+        new IdempotencyKeyConflictError(validIdempotencyKey),
+      );
+
+      await expect(
+        controller.create(
+          orgId,
+          { code: "acme-industrial", name: "ACME Industrial" },
+          mockPrincipal,
+          validIdempotencyKey,
+        ),
+      ).rejects.toThrow(
+        new ConflictException({
+          statusCode: HttpStatus.CONFLICT,
+          error: "Conflict",
+          message: "Idempotency key was already used for a different request.",
+        }),
+      );
+    });
+
+    it("translates SupplierCodeConflictError to HTTP 409", async () => {
       mockCreateService.execute.mockRejectedValue(new SupplierCodeConflictError("acme-industrial"));
 
       await expect(
@@ -82,6 +160,7 @@ describe("SuppliersController", () => {
           orgId,
           { code: "acme-industrial", name: "ACME Industrial" },
           mockPrincipal,
+          validIdempotencyKey,
         ),
       ).rejects.toThrow(
         new ConflictException({
@@ -92,7 +171,7 @@ describe("SuppliersController", () => {
       );
     });
 
-    it("translates OrganizationPermissionDeniedError to HTTP 403 ForbiddenException", async () => {
+    it("translates OrganizationPermissionDeniedError to HTTP 403", async () => {
       mockCreateService.execute.mockRejectedValue(
         new OrganizationPermissionDeniedError(
           orgId,
@@ -107,6 +186,7 @@ describe("SuppliersController", () => {
           orgId,
           { code: "acme-industrial", name: "ACME Industrial" },
           mockPrincipal,
+          validIdempotencyKey,
         ),
       ).rejects.toThrow(
         new ForbiddenException({
@@ -117,7 +197,7 @@ describe("SuppliersController", () => {
       );
     });
 
-    it("translates OrganizationAccessDeniedError to HTTP 404 NotFoundException", async () => {
+    it("translates OrganizationAccessDeniedError to HTTP 404", async () => {
       mockCreateService.execute.mockRejectedValue(new OrganizationAccessDeniedError());
 
       await expect(
@@ -125,6 +205,7 @@ describe("SuppliersController", () => {
           orgId,
           { code: "acme-industrial", name: "ACME Industrial" },
           mockPrincipal,
+          validIdempotencyKey,
         ),
       ).rejects.toThrow(
         new NotFoundException({
@@ -144,6 +225,7 @@ describe("SuppliersController", () => {
           orgId,
           { code: "acme-industrial", name: "ACME Industrial" },
           mockPrincipal,
+          validIdempotencyKey,
         ),
       ).rejects.toThrow(error);
     });

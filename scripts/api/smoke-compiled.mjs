@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -101,7 +102,7 @@ function postForm(url, formParams, timeoutMs = 5000) {
   });
 }
 
-function postJsonAuth(url, data, token, timeoutMs = 10000) {
+function postJsonAuth(url, data, token, timeoutMs = 10000, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(data);
     const parsedUrl = new URL(url);
@@ -113,6 +114,7 @@ function postJsonAuth(url, data, token, timeoutMs = 10000) {
           "Content-Type": "application/json",
           "Content-Length": Buffer.byteLength(payload),
           Authorization: `Bearer ${token}`,
+          ...extraHeaders,
         },
         timeout: timeoutMs,
       },
@@ -632,6 +634,8 @@ export async function runHealthyProcessSmoke() {
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
       { code: "acme-industrial", name: "ACME Industrial" },
       aliceAccessToken,
+      10000,
+      { "Idempotency-Key": crypto.randomUUID() },
     );
     console.log(
       `[smoke-healthy] POST /v1/organizations/:id/suppliers status: ${createSupplierRes.statusCode}`,
@@ -673,6 +677,8 @@ export async function runHealthyProcessSmoke() {
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
       { code: "bob-supplier", name: "Bob Supplier" },
       bobAccessToken,
+      10000,
+      { "Idempotency-Key": crypto.randomUUID() },
     );
     console.log(
       `[smoke-healthy] Bob Supplier POST status (expecting 403): ${bobCreateSupplierRes.statusCode}`,
@@ -723,6 +729,8 @@ export async function runHealthyProcessSmoke() {
       `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
       { code: "acme-industrial", name: "Duplicate ACME" },
       aliceAccessToken,
+      10000,
+      { "Idempotency-Key": crypto.randomUUID() },
     );
     console.log(
       `[smoke-healthy] Duplicate Supplier POST status (expecting 409): ${duplicateRes.statusCode}`,
@@ -733,6 +741,94 @@ export async function runHealthyProcessSmoke() {
       );
     }
     console.log("[smoke-healthy] Duplicate Supplier correctly rejected with 409 Conflict.");
+
+    console.log("[smoke-healthy] Testing idempotency: create + exact replay + DB verification...");
+    // Generate UUIDv4 for idempotency key
+    const idempotencyKey1 = crypto.randomUUID();
+
+    const idempCreateRes1 = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      { code: "idem-supplier-1", name: "Idempotent Supplier 1" },
+      aliceAccessToken,
+      10000,
+      { "Idempotency-Key": idempotencyKey1 },
+    );
+    console.log(
+      `[smoke-healthy] First idempotent Supplier POST status: ${idempCreateRes1.statusCode}`,
+    );
+    if (idempCreateRes1.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for first idempotent POST, received: ${idempCreateRes1.statusCode} ${idempCreateRes1.body}`,
+      );
+    }
+    const idemSupplier1 = JSON.parse(idempCreateRes1.body);
+    const idemSupplierId1 = idemSupplier1.id;
+
+    console.log("[smoke-healthy] Replaying exact same request (same key + body)...");
+    const idempCreateRes2 = await postJsonAuth(
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers`,
+      { code: "idem-supplier-1", name: "Idempotent Supplier 1" },
+      aliceAccessToken,
+      10000,
+      { "Idempotency-Key": idempotencyKey1 },
+    );
+    console.log(
+      `[smoke-healthy] Replay idempotent Supplier POST status: ${idempCreateRes2.statusCode}`,
+    );
+    if (idempCreateRes2.statusCode !== 201) {
+      throw new Error(
+        `Expected HTTP 201 for idempotent replay, received: ${idempCreateRes2.statusCode} ${idempCreateRes2.body}`,
+      );
+    }
+    const idemSupplier2 = JSON.parse(idempCreateRes2.body);
+
+    if (idemSupplier2.id !== idemSupplierId1 || idemSupplier2.code !== "idem-supplier-1") {
+      throw new Error(`Replay response does not match original: ${idempCreateRes2.body}`);
+    }
+    console.log("[smoke-healthy] Idempotent replay returned exact same 201 response.");
+
+    console.log("[smoke-healthy] Verifying database state after idempotency replay...");
+    const dbVerifyClient = new Client({ connectionString: adminUri });
+    await dbVerifyClient.connect();
+    try {
+      const supplierCountRes = await dbVerifyClient.query(
+        "SELECT COUNT(*) FROM suppliers WHERE organization_id = $1 AND code = $2",
+        [orgId, "idem-supplier-1"],
+      );
+      const supplierCount = parseInt(supplierCountRes.rows[0].count, 10);
+      if (supplierCount !== 1) {
+        throw new Error(`Expected 1 supplier for idem-supplier-1, found: ${supplierCount}`);
+      }
+      console.log("[smoke-healthy] Verified exactly 1 supplier row exists (no duplicate).");
+
+      const idemRecordCountRes = await dbVerifyClient.query(
+        "SELECT COUNT(*) FROM idempotency_records WHERE operation = $1",
+        ["supplier.create.v1"],
+      );
+      const idemRecordCount = parseInt(idemRecordCountRes.rows[0].count, 10);
+      if (idemRecordCount < 1) {
+        throw new Error(
+          `Expected at least 1 idempotency record for supplier.create.v1, found: ${idemRecordCount}`,
+        );
+      }
+      console.log(
+        `[smoke-healthy] Verified idempotency record(s) exist (count: ${idemRecordCount}).`,
+      );
+
+      const auditCountRes = await dbVerifyClient.query(
+        "SELECT COUNT(*) FROM audit_log_entries WHERE action = $1 AND resource_type = $2 AND resource_id = $3",
+        ["supplier.created", "supplier", idemSupplierId1],
+      );
+      const auditCount = parseInt(auditCountRes.rows[0].count, 10);
+      if (auditCount !== 1) {
+        throw new Error(
+          `Expected exactly 1 audit entry for supplier.created, found: ${auditCount}`,
+        );
+      }
+      console.log("[smoke-healthy] Verified exactly 1 audit log entry (replay did not duplicate).");
+    } finally {
+      await dbVerifyClient.end();
+    }
 
     console.log("[smoke-healthy] Testing version-neutral health and unversioned routes...");
     const liveHealthRes = await fetchJson(`http://127.0.0.1:${port}/health/live`, 2000);

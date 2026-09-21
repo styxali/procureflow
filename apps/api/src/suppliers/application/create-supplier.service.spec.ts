@@ -54,6 +54,7 @@ describe("CreateSupplierService", () => {
         organizationId: "0191eb5a-3c22-7901-8fb5-03716d654321",
         code: "acme-industrial",
         name: "ACME Industrial",
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
       },
       mockPrincipal,
     );
@@ -64,6 +65,7 @@ describe("CreateSupplierService", () => {
         organizationId: "0191eb5a-3c22-7901-8fb5-03716d654321",
         code: "acme-industrial",
         name: "ACME Industrial",
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
       },
       mockPrincipal,
     );

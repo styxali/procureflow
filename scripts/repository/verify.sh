@@ -1794,7 +1794,131 @@ if [ $? -ne 0 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 15. Final Decision
+# 15. PF-12 Idempotency and Audit Infrastructure Invariants
+# ------------------------------------------------------------------------------
+echo "--- Checking PF-12 Idempotency and Audit Infrastructure invariants ---"
+python3 - << 'EOF'
+import os
+import re
+import sys
+
+repo_root = os.environ.get('REPO_ROOT', '.')
+failed = False
+
+# Check canonical PF-12 documentation exists
+required_docs = [
+    ('docs/adr/0012-make-mutations-idempotent-and-auditable.md', 'PF-12 ADR'),
+    ('docs/guides/idempotent-http-mutations.md', 'PF-12 operations guide'),
+    ('docs/runbooks/idempotency-and-audit-integrity-failure.md', 'PF-12 integrity runbook'),
+]
+
+for doc_path, doc_name in required_docs:
+    full_path = os.path.join(repo_root, doc_path)
+    if not os.path.isfile(full_path):
+        print(f"[FAIL] Missing {doc_name}: {doc_path}")
+        failed = True
+
+# Check PF-12 migration exists
+migration_path = os.path.join(repo_root, 'packages/database/prisma/migrations/20260924000000_add_idempotency_audit/migration.sql')
+if not os.path.isfile(migration_path):
+    print(f"[FAIL] Missing PF-12 migration: {migration_path}")
+    failed = True
+else:
+    with open(migration_path, 'r') as f:
+        migration_sql = f.read()
+
+    # Verify RLS enabled and forced on both tables
+    if 'ALTER TABLE "idempotency_records" ENABLE ROW LEVEL SECURITY' not in migration_sql:
+        print("[FAIL] PF-12 migration missing: idempotency_records RLS ENABLE")
+        failed = True
+    if 'ALTER TABLE "idempotency_records" FORCE ROW LEVEL SECURITY' not in migration_sql:
+        print("[FAIL] PF-12 migration missing: idempotency_records RLS FORCE")
+        failed = True
+    if 'ALTER TABLE "audit_log_entries" ENABLE ROW LEVEL SECURITY' not in migration_sql:
+        print("[FAIL] PF-12 migration missing: audit_log_entries RLS ENABLE")
+        failed = True
+    if 'ALTER TABLE "audit_log_entries" FORCE ROW LEVEL SECURITY' not in migration_sql:
+        print("[FAIL] PF-12 migration missing: audit_log_entries RLS FORCE")
+        failed = True
+
+    # Verify explicit REVOKE on audit_log_entries
+    if 'REVOKE UPDATE, DELETE ON TABLE "audit_log_entries" FROM procureflow_app' not in migration_sql:
+        print("[FAIL] PF-12 migration missing: explicit REVOKE UPDATE, DELETE on audit_log_entries")
+        failed = True
+
+    # Verify no plaintext idempotency key storage (must use key_hash)
+    if re.search(r'idempotency_key\s+', migration_sql, re.IGNORECASE):
+        print("[FAIL] PF-12 migration has plaintext idempotency_key column (should be key_hash only)")
+        failed = True
+    if 'key_hash' not in migration_sql:
+        print("[FAIL] PF-12 migration missing key_hash column for SHA-256 storage")
+        failed = True
+
+# Check Supplier controller requires Idempotency-Key
+controller_path = os.path.join(repo_root, 'apps/api/src/suppliers/presentation/suppliers.controller.ts')
+if os.path.isfile(controller_path):
+    with open(controller_path, 'r') as f:
+        controller_content = f.read()
+    if '@Header' not in controller_content or 'idempotency-key' not in controller_content.lower():
+        print("[FAIL] Supplier controller missing Idempotency-Key header requirement")
+        failed = True
+
+# Check operation and action names exist
+service_path = os.path.join(repo_root, 'apps/api/src/suppliers/infrastructure/prisma-supplier.repository.ts')
+if os.path.isfile(service_path):
+    with open(service_path, 'r') as f:
+        service_content = f.read()
+    if 'supplier.create.v1' not in service_content:
+        print("[FAIL] Missing operation name 'supplier.create.v1' in supplier repository")
+        failed = True
+
+audit_service_path = os.path.join(repo_root, 'apps/api/src/suppliers/infrastructure/prisma-supplier.repository.ts')
+if os.path.isfile(audit_service_path):
+    with open(audit_service_path, 'r') as f:
+        audit_content = f.read()
+    if 'supplier.created' not in audit_content:
+        print("[FAIL] Missing audit action 'supplier.created' in supplier repository")
+        failed = True
+
+# Verify organization/invitation endpoints NOT retrofitted with idempotency
+org_controller = os.path.join(repo_root, 'apps/api/src/organizations/presentation/organizations.controller.ts')
+if os.path.isfile(org_controller):
+    with open(org_controller, 'r') as f:
+        org_content = f.read()
+    if 'idempotency' in org_content.lower() or 'IdempotencyService' in org_content:
+        print("[FAIL] Organization controller incorrectly retrofitted with idempotency (out of scope)")
+        failed = True
+
+invitation_controller = os.path.join(repo_root, 'apps/api/src/memberships/presentation/organization-invitations.controller.ts')
+if os.path.isfile(invitation_controller):
+    with open(invitation_controller, 'r') as f:
+        inv_content = f.read()
+    if 'idempotency' in inv_content.lower() or 'IdempotencyService' in inv_content:
+        print("[FAIL] Invitation controller incorrectly retrofitted with idempotency (out of scope)")
+        failed = True
+
+# Verify generated Prisma client is gitignored
+gitignore_path = os.path.join(repo_root, '.gitignore')
+if os.path.isfile(gitignore_path):
+    with open(gitignore_path, 'r') as f:
+        gitignore_content = f.read()
+    if 'src/generated/' not in gitignore_content and 'generated/' not in gitignore_content:
+        print("[FAIL] Generated Prisma client not properly excluded in .gitignore")
+        failed = True
+
+if failed:
+    print("[FAIL] PF-12 Idempotency and Audit Infrastructure invariants NOT satisfied")
+    sys.exit(1)
+else:
+    print("[PASS] PF-12 Idempotency and Audit Infrastructure invariants satisfied.")
+
+EOF
+if [ $? -ne 0 ]; then
+  FAILED=1
+fi
+
+# ------------------------------------------------------------------------------
+# 16. Final Decision
 # ------------------------------------------------------------------------------
 echo ""
 if [ "${FAILED}" -ne 0 ]; then

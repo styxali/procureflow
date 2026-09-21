@@ -305,6 +305,7 @@ describe("PF-11 Organization Authorization & Membership Invitations E2E", () => 
       const supRes = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "acme-corp", name: "ACME Corp" })
         .expect(201);
 
@@ -544,6 +545,7 @@ describe("PF-11 Organization Authorization & Membership Invitations E2E", () => 
       const res = await request(httpServer)
         .post(`/v1/organizations/${orgAId}/suppliers`)
         .set("Authorization", `Bearer ${bobVerifiedToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
         .send({ code: "forbidden-supplier", name: "Forbidden" })
         .expect(403);
 
