@@ -34,6 +34,7 @@ interface SupplierResponseBody {
   organizationId: string;
   code: string;
   name: string;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -175,6 +176,30 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
 
     migratorUri = `postgresql://procureflow_migrator:migrator_pass_123@${pgHost}:${pgPort}/procureflow`;
     appUri = `postgresql://procureflow_app:app_pass_123@${pgHost}:${pgPort}/procureflow`;
+
+    // Safe pre-migration target verification (no secrets printed)
+    const migratorClient = new PgClient({ connectionString: migratorUri });
+    await migratorClient.connect();
+    try {
+      const target = await migratorClient.query<{
+        current_database: string;
+        current_user: string;
+        server_port: number;
+      }>(`
+        SELECT
+          current_database() AS current_database,
+          current_user AS current_user,
+          inet_server_port() AS server_port
+      `);
+
+      const row = target.rows[0];
+      expect(row).toBeDefined();
+      expect(row!.current_database).toBe("procureflow");
+      expect(row!.current_user).toBe("procureflow_migrator");
+      expect(Number(row!.server_port)).toBe(5432);
+    } finally {
+      await migratorClient.end();
+    }
 
     // 5. Deploy all committed migrations via direct migrator connection
     const dbPkgRoot = path.resolve(__dirname, "../../../packages/database");
@@ -873,6 +898,616 @@ describe("PF-10 Authenticated Tenant Supplier APIs E2E Proof", () => {
         error: "Conflict",
         message: "Idempotency key was already used for a different request.",
       });
+    });
+  });
+
+  describe("G. PF-13 Supplier PATCH Contract", () => {
+    beforeAll(async () => {
+      if (!orgAId) {
+        const createOrgRes = await request(httpServer)
+          .post("/v1/organizations")
+          .set("Authorization", `Bearer ${aliceToken}`)
+          .send({ slug: `pf13-org-a-${Date.now()}`, name: "PF-13 Org A" });
+
+        expect(createOrgRes.status).toBe(201);
+        orgAId = (createOrgRes.body as OrgResponseBody).id;
+      }
+
+      if (!orgBId) {
+        const createOrgRes = await request(httpServer)
+          .post("/v1/organizations")
+          .set("Authorization", `Bearer ${bobToken}`)
+          .send({ slug: `pf13-org-b-${Date.now()}`, name: "PF-13 Org B" });
+
+        expect(createOrgRes.status).toBe(201);
+        orgBId = (createOrgRes.body as OrgResponseBody).id;
+      }
+    });
+
+    async function createSupplierForPatch(
+      code: string,
+      name: string,
+    ): Promise<SupplierResponseBody> {
+      const createRes = await request(httpServer)
+        .post(`/v1/organizations/${orgAId}/suppliers`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ code, name });
+
+      expect(createRes.status).toBe(201);
+      return createRes.body as SupplierResponseBody;
+    }
+
+    async function patchSupplier(params: {
+      supplierId: string;
+      ifMatch: string;
+      idempotencyKey: string;
+      body: Record<string, unknown>;
+    }) {
+      return request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${params.supplierId}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", params.ifMatch)
+        .set("Idempotency-Key", params.idempotencyKey)
+        .send(params.body);
+    }
+
+    function keyHash(idempotencyKey: string): string {
+      return crypto.createHash("sha256").update(idempotencyKey).digest("hex");
+    }
+
+    async function ensureCharlieMemberInOrgA(): Promise<void> {
+      const charlieUser = await adminPrisma.prisma.user.upsert({
+        where: {
+          authIssuer_authSubject: {
+            authIssuer: oidcIssuer,
+            authSubject: "auth0|charlie-supplier-member",
+          },
+        },
+        update: {},
+        create: {
+          authIssuer: oidcIssuer,
+          authSubject: "auth0|charlie-supplier-member",
+          email: "charlie@example.com",
+          displayName: "Charlie Member",
+        },
+      });
+
+      await adminPrisma.prisma.organizationMembership.upsert({
+        where: {
+          organizationId_userId: {
+            organizationId: orgAId,
+            userId: charlieUser.id,
+          },
+        },
+        update: { role: "MEMBER" },
+        create: {
+          organizationId: orgAId,
+          userId: charlieUser.id,
+          role: "MEMBER",
+        },
+      });
+    }
+
+    it('31. updates supplier with quoted If-Match and returns version=2 with ETag="2"', async () => {
+      const supplier = await createSupplierForPatch("pf13-patch-ok", "PF-13 Patch Ready");
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", '"1"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "PF-13 Patched" });
+
+      expect(patchRes.status).toBe(200);
+      const body = patchRes.body as SupplierResponseBody;
+      expect(body.id).toBe(supplier.id);
+      expect(body.organizationId).toBe(orgAId);
+      expect(body.name).toBe("PF-13 Patched");
+      expect(body.version).toBe(2);
+      expect(patchRes.headers["etag"]).toBe('"2"');
+    });
+
+    it("32. returns 428 when If-Match is missing", async () => {
+      const supplier = await createSupplierForPatch(
+        "pf13-ifmatch-missing",
+        "PF-13 Missing If-Match",
+      );
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Should Fail" });
+
+      expect(patchRes.status).toBe(428);
+    });
+
+    it("33. returns 400 when If-Match is malformed", async () => {
+      const supplier = await createSupplierForPatch(
+        "pf13-ifmatch-malformed",
+        "PF-13 Malformed If-Match",
+      );
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", '"abc"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Should Fail" });
+
+      expect(patchRes.status).toBe(400);
+    });
+
+    it("34. returns 400 when If-Match is weak ETag", async () => {
+      const supplier = await createSupplierForPatch("pf13-ifmatch-weak", "PF-13 Weak If-Match");
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", 'W/"1"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Should Fail" });
+
+      expect(patchRes.status).toBe(400);
+    });
+
+    it("35. returns 400 when If-Match is wildcard", async () => {
+      const supplier = await createSupplierForPatch(
+        "pf13-ifmatch-wildcard",
+        "PF-13 Wildcard If-Match",
+      );
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", "*")
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Should Fail" });
+
+      expect(patchRes.status).toBe(400);
+    });
+
+    it("36. returns 400 when If-Match is unquoted", async () => {
+      const supplier = await createSupplierForPatch(
+        "pf13-ifmatch-unquoted",
+        "PF-13 Unquoted If-Match",
+      );
+
+      const patchRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${aliceToken}`)
+        .set("If-Match", "1")
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Should Fail" });
+
+      expect(patchRes.status).toBe(400);
+    });
+
+    it("37. exact replay returns same 200 body and same ETag with no extra mutation or audit", async () => {
+      const supplier = await createSupplierForPatch("pf13-idem-replay", "PF-13 Replay Supplier");
+      const idempotencyKey = crypto.randomUUID();
+
+      const res1 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Replay Name" },
+      });
+      expect(res1.status).toBe(200);
+      expect(res1.headers["etag"]).toBe('"2"');
+
+      const res2 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Replay Name" },
+      });
+      expect(res2.status).toBe(200);
+      expect(res2.headers["etag"]).toBe(res1.headers["etag"]);
+      expect(res2.body).toEqual(res1.body);
+
+      const supplierRow = await adminPrisma.prisma.supplier.findUniqueOrThrow({
+        where: { id: supplier.id },
+      });
+      expect(supplierRow.version).toBe(2);
+
+      const audits = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplier.id,
+        },
+      });
+      expect(audits.length).toBe(1);
+    });
+
+    it("38. same key with different supplierId returns 409", async () => {
+      const supplierA = await createSupplierForPatch("pf13-idem-scope-a", "Scope A");
+      const supplierB = await createSupplierForPatch("pf13-idem-scope-b", "Scope B");
+      const idempotencyKey = crypto.randomUUID();
+
+      const res1 = await patchSupplier({
+        supplierId: supplierA.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Updated A" },
+      });
+      expect(res1.status).toBe(200);
+
+      const res2 = await patchSupplier({
+        supplierId: supplierB.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Updated B" },
+      });
+      expect(res2.status).toBe(409);
+    });
+
+    it("39. same key with different expectedVersion returns 409", async () => {
+      const supplier = await createSupplierForPatch("pf13-idem-ver", "Version Mismatch");
+      const idempotencyKey = crypto.randomUUID();
+
+      const res1 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Version One" },
+      });
+      expect(res1.status).toBe(200);
+
+      const res2 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"2"',
+        idempotencyKey,
+        body: { name: "Version One" },
+      });
+      expect(res2.status).toBe(409);
+    });
+
+    it("40. same key with changed patch returns 409", async () => {
+      const supplier = await createSupplierForPatch("pf13-idem-patch", "Patch Mismatch");
+      const idempotencyKey = crypto.randomUUID();
+
+      const res1 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Patch One" },
+      });
+      expect(res1.status).toBe(200);
+
+      const res2 = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Patch Two" },
+      });
+      expect(res2.status).toBe(409);
+    });
+
+    it("41. stale version returns 412, writes no update audit, and does not poison idempotency key", async () => {
+      const supplier = await createSupplierForPatch("pf13-stale-rollback", "Stale Rollback");
+      const idempotencyKey = crypto.randomUUID();
+      const hashed = keyHash(idempotencyKey);
+
+      const staleRes = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"2"',
+        idempotencyKey,
+        body: { name: "Should Stale" },
+      });
+      expect(staleRes.status).toBe(412);
+
+      const idempotencyRowsAfterFail = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.update.v1",
+          keyHash: hashed,
+        },
+      });
+      expect(idempotencyRowsAfterFail.length).toBe(0);
+
+      const auditAfterFail = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplier.id,
+        },
+      });
+      expect(auditAfterFail.length).toBe(0);
+
+      const retryRes = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Recovered" },
+      });
+      expect(retryRes.status).toBe(200);
+      expect(retryRes.headers["etag"]).toBe('"2"');
+    });
+
+    it("42. not found returns 404 and does not poison idempotency key", async () => {
+      const supplier = await createSupplierForPatch("pf13-notfound-rollback", "NotFound Rollback");
+      const idempotencyKey = crypto.randomUUID();
+      const hashed = keyHash(idempotencyKey);
+      const missingSupplierId = crypto.randomUUID();
+
+      const notFoundRes = await patchSupplier({
+        supplierId: missingSupplierId,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Missing" },
+      });
+      expect(notFoundRes.status).toBe(404);
+
+      const idempotencyRowsAfterFail = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.update.v1",
+          keyHash: hashed,
+        },
+      });
+      expect(idempotencyRowsAfterFail.length).toBe(0);
+
+      const retryRes = await patchSupplier({
+        supplierId: supplier.id,
+        ifMatch: '"1"',
+        idempotencyKey,
+        body: { name: "Recovered NotFound" },
+      });
+      expect(retryRes.status).toBe(200);
+    });
+
+    it("43. code conflict returns 409, does not poison key, and successful update emits one safe audit", async () => {
+      const supplierA = await createSupplierForPatch("pf13-code-conflict-a", "Code Conflict A");
+      const supplierB = await createSupplierForPatch("pf13-code-conflict-b", "Code Conflict B");
+
+      const conflictKey = crypto.randomUUID();
+      const conflictHash = keyHash(conflictKey);
+
+      const conflictRes = await patchSupplier({
+        supplierId: supplierA.id,
+        ifMatch: '"1"',
+        idempotencyKey: conflictKey,
+        body: { code: supplierB.code },
+      });
+      expect(conflictRes.status).toBe(409);
+
+      const idempotencyRowsAfterFail = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.update.v1",
+          keyHash: conflictHash,
+        },
+      });
+      expect(idempotencyRowsAfterFail.length).toBe(0);
+
+      const auditAfterFail = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplierA.id,
+        },
+      });
+      expect(auditAfterFail.length).toBe(0);
+
+      const successRes = await patchSupplier({
+        supplierId: supplierA.id,
+        ifMatch: '"1"',
+        idempotencyKey: conflictKey,
+        body: { name: "Audit Success" },
+      });
+      expect(successRes.status).toBe(200);
+
+      const replayRes = await patchSupplier({
+        supplierId: supplierA.id,
+        ifMatch: '"1"',
+        idempotencyKey: conflictKey,
+        body: { name: "Audit Success" },
+      });
+      expect(replayRes.status).toBe(200);
+      expect(replayRes.body).toEqual(successRes.body);
+
+      const audits = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplierA.id,
+        },
+      });
+      expect(audits.length).toBe(1);
+
+      const metadata = audits[0]!.metadata as {
+        changedFields?: unknown;
+        fromVersion?: unknown;
+        toVersion?: unknown;
+        [key: string]: unknown;
+      };
+      expect(metadata).toMatchObject({
+        changedFields: ["name"],
+        fromVersion: 1,
+        toVersion: 2,
+      });
+
+      const metadataText = JSON.stringify(metadata);
+      expect(metadataText).not.toContain("Audit Success");
+      expect(metadataText).not.toContain("pf13-code-conflict-a");
+      expect(metadataText).not.toContain(supplierA.name);
+      expect(metadataText).not.toContain(supplierA.code);
+    });
+
+    it("44. MEMBER is denied PATCH (403) and JWT role claims do not grant update authority", async () => {
+      await ensureCharlieMemberInOrgA();
+      const supplier = await createSupplierForPatch("pf13-member-denied", "Member Denied");
+
+      const memberRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${charlieToken}`)
+        .set("If-Match", '"1"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Member Attempt" });
+
+      expect(memberRes.status).toBe(403);
+
+      const forgedOwnerClaimToken = mintToken({
+        iss: oidcIssuer,
+        sub: "auth0|charlie-supplier-member",
+        aud: oidcAudience,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        email: "charlie@example.com",
+        name: "Charlie Member",
+        preferred_username: "charlie",
+        role: "OWNER",
+        organizationRoles: {
+          [orgAId]: "OWNER",
+        },
+      });
+
+      const forgedRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${forgedOwnerClaimToken}`)
+        .set("If-Match", '"1"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Forged Claim Attempt" });
+
+      expect(forgedRes.status).toBe(403);
+
+      const unchanged = await adminPrisma.prisma.supplier.findUniqueOrThrow({
+        where: { id: supplier.id },
+      });
+      expect(unchanged.name).toBe("Member Denied");
+      expect(unchanged.version).toBe(1);
+    });
+
+    it("45. cross-tenant PATCH is denied with 404 and does not mutate", async () => {
+      const supplier = await createSupplierForPatch("pf13-cross-tenant", "Cross Tenant");
+
+      const crossTenantRes = await request(httpServer)
+        .patch(`/v1/organizations/${orgAId}/suppliers/${supplier.id}`)
+        .set("Authorization", `Bearer ${bobToken}`)
+        .set("If-Match", '"1"')
+        .set("Idempotency-Key", crypto.randomUUID())
+        .send({ name: "Bob Cross Tenant Attempt" });
+
+      expect(crossTenantRes.status).toBe(404);
+
+      const unchanged = await adminPrisma.prisma.supplier.findUniqueOrThrow({
+        where: { id: supplier.id },
+      });
+      expect(unchanged.name).toBe("Cross Tenant");
+      expect(unchanged.version).toBe(1);
+    });
+
+    it("46. concurrent PATCH with different keys yields {200,412} and exactly one committed update", async () => {
+      const supplier = await createSupplierForPatch("pf13-race-diff-keys", "Race Base");
+      const keyA = crypto.randomUUID();
+      const keyB = crypto.randomUUID();
+
+      const [resA, resB] = await Promise.all([
+        patchSupplier({
+          supplierId: supplier.id,
+          ifMatch: '"1"',
+          idempotencyKey: keyA,
+          body: { name: "Race Winner Candidate A" },
+        }),
+        patchSupplier({
+          supplierId: supplier.id,
+          ifMatch: '"1"',
+          idempotencyKey: keyB,
+          body: { name: "Race Winner Candidate B" },
+        }),
+      ]);
+
+      const statuses = [resA.status, resB.status].sort((left, right) => left - right);
+      expect(statuses).toEqual([200, 412]);
+
+      const winner = resA.status === 200 ? resA : resB;
+      const loser = resA.status === 412 ? resA : resB;
+      const loserKey = loser === resA ? keyA : keyB;
+
+      expect(winner.headers["etag"]).toBe('"2"');
+      expect(loser.status).toBe(412);
+
+      const supplierRow = await adminPrisma.prisma.supplier.findUniqueOrThrow({
+        where: { id: supplier.id },
+      });
+      expect(supplierRow.version).toBe(2);
+
+      const audits = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplier.id,
+        },
+      });
+      expect(audits.length).toBe(1);
+
+      const loserRows = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.update.v1",
+          keyHash: keyHash(loserKey),
+        },
+      });
+      expect(loserRows.length).toBe(0);
+    });
+
+    it("47. concurrent identical PATCH with same key yields {200,200} replay with one update", async () => {
+      const supplier = await createSupplierForPatch("pf13-race-same-key", "Race Same Key Base");
+      const idempotencyKey = crypto.randomUUID();
+
+      const [resA, resB] = await Promise.all([
+        patchSupplier({
+          supplierId: supplier.id,
+          ifMatch: '"1"',
+          idempotencyKey,
+          body: { name: "Race Same Key Updated" },
+        }),
+        patchSupplier({
+          supplierId: supplier.id,
+          ifMatch: '"1"',
+          idempotencyKey,
+          body: { name: "Race Same Key Updated" },
+        }),
+      ]);
+
+      expect(resA.status).toBe(200);
+      expect(resB.status).toBe(200);
+      expect(resA.body).toEqual(resB.body);
+      expect(resA.headers["etag"]).toBe('"2"');
+      expect(resB.headers["etag"]).toBe(resA.headers["etag"]);
+
+      const supplierRow = await adminPrisma.prisma.supplier.findUniqueOrThrow({
+        where: { id: supplier.id },
+      });
+      expect(supplierRow.version).toBe(2);
+
+      const audits = await adminPrisma.prisma.auditLogEntry.findMany({
+        where: {
+          organizationId: orgAId,
+          action: "supplier.updated",
+          resourceType: "supplier",
+          resourceId: supplier.id,
+        },
+      });
+      expect(audits.length).toBe(1);
+
+      const idemRows = await adminPrisma.prisma.idempotencyRecord.findMany({
+        where: {
+          organizationId: orgAId,
+          operation: "supplier.update.v1",
+          keyHash: keyHash(idempotencyKey),
+          supersededAt: null,
+        },
+      });
+      expect(idemRows.length).toBe(1);
+      expect(idemRows[0]!.status).toBe("COMPLETED");
     });
   });
 });

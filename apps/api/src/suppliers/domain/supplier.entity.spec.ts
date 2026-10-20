@@ -11,6 +11,7 @@ describe("Supplier Domain Model", () => {
       organizationId: "0191eb5a-3c22-7901-8fb5-03716d654321",
       code: "acme-industrial",
       name: "ACME Industrial",
+      version: 1,
       createdAt: now,
       updatedAt: now,
     });
@@ -19,6 +20,7 @@ describe("Supplier Domain Model", () => {
     expect(supplier.organizationId).toBe("0191eb5a-3c22-7901-8fb5-03716d654321");
     expect(supplier.code).toBe("acme-industrial");
     expect(supplier.name).toBe("ACME Industrial");
+    expect(supplier.version).toBe(1);
     expect(supplier.createdAt).toBe(now);
     expect(supplier.updatedAt).toBe(now);
   });

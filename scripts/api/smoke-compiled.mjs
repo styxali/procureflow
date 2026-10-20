@@ -145,6 +145,49 @@ function postJsonAuth(url, data, token, timeoutMs = 10000, extraHeaders = {}) {
   });
 }
 
+function patchJsonAuth(url, data, token, timeoutMs = 10000, extraHeaders = {}) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(data);
+    const parsedUrl = new URL(url);
+    const patchReq = http.request(
+      parsedUrl,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+          Authorization: `Bearer ${token}`,
+          ...extraHeaders,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let responseData = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          responseData += chunk;
+        });
+        res.on("end", () => {
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: responseData,
+          });
+        });
+      },
+    );
+
+    patchReq.on("error", reject);
+    patchReq.on("timeout", () => {
+      patchReq.destroy();
+      reject(new Error(`HTTP PATCH request timed out after ${timeoutMs}ms`));
+    });
+
+    patchReq.write(payload);
+    patchReq.end();
+  });
+}
+
 function fetchJsonAuth(url, token, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     const parsedUrl = new URL(url);
@@ -829,6 +872,148 @@ export async function runHealthyProcessSmoke() {
     } finally {
       await dbVerifyClient.end();
     }
+
+    // ── Supplier update smoke ──────────────────────────────────────────────
+    console.log("[smoke-healthy] Testing supplier update with optimistic concurrency...");
+
+    const patchSupplierUrl = (id) =>
+      `http://127.0.0.1:${port}/v1/organizations/${orgId}/suppliers/${id}`;
+
+    // Update supplier name with version 1
+    const patchRes1 = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      { name: "Updated-Idem-1" },
+      aliceAccessToken,
+      10000,
+      { "If-Match": '"1"', "Idempotency-Key": crypto.randomUUID() },
+    );
+    if (patchRes1.statusCode !== 200) {
+      throw new Error(
+        `Expected 200 for PATCH supplier name, got ${patchRes1.statusCode}: ${patchRes1.body}`,
+      );
+    }
+    const patched1 = JSON.parse(patchRes1.body);
+    if (patched1.name !== "Updated-Idem-1") {
+      throw new Error(`Expected name 'Updated-Idem-1', got '${patched1.name}'`);
+    }
+    if (patched1.version !== 2) {
+      throw new Error(`Expected version 2 after update, got ${patched1.version}`);
+    }
+    console.log("[smoke-healthy] Supplier name updated (version 1→2).");
+
+    // Update supplier code with version 2
+    const patchRes2 = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      { code: "updated" },
+      aliceAccessToken,
+      10000,
+      { "If-Match": '"2"', "Idempotency-Key": crypto.randomUUID() },
+    );
+    if (patchRes2.statusCode !== 200) {
+      throw new Error(
+        `Expected 200 for PATCH supplier code, got ${patchRes2.statusCode}: ${patchRes2.body}`,
+      );
+    }
+    const patched2 = JSON.parse(patchRes2.body);
+    if (patched2.code !== "updated") {
+      throw new Error(`Expected code 'updated', got '${patched2.code}'`);
+    }
+    if (patched2.name !== "Updated-Idem-1") {
+      throw new Error(`Expected name 'Updated-Idem-1', got '${patched2.name}'`);
+    }
+    if (patched2.version !== 3) {
+      throw new Error(`Expected version 3 after second update, got ${patched2.version}`);
+    }
+    console.log("[smoke-healthy] Supplier code updated (version 2→3).");
+
+    // Idempotent replay: same key + body → 200, identical response
+    const replayKey = crypto.randomUUID();
+    const patchBody = { name: "Replay-Test" };
+    const patchRes3 = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      patchBody,
+      aliceAccessToken,
+      10000,
+      { "If-Match": '"3"', "Idempotency-Key": replayKey },
+    );
+    if (patchRes3.statusCode !== 200) {
+      throw new Error(
+        `Expected 200 for idempotent PATCH, got ${patchRes3.statusCode}: ${patchRes3.body}`,
+      );
+    }
+    const patched3 = JSON.parse(patchRes3.body);
+    if (patched3.version !== 4) {
+      throw new Error(`Expected version 4 after update, got ${patched3.version}`);
+    }
+    console.log("[smoke-healthy] Idempotent supplier update (version 3→4).");
+
+    const patchReplayRes = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      patchBody,
+      aliceAccessToken,
+      10000,
+      { "If-Match": '"3"', "Idempotency-Key": replayKey },
+    );
+    if (patchReplayRes.statusCode !== 200) {
+      throw new Error(
+        `Expected 200 for idempotent replay of PATCH, got ${patchReplayRes.statusCode}: ${patchReplayRes.body}`,
+      );
+    }
+    const patchedReplay = JSON.parse(patchReplayRes.body);
+    if (patchedReplay.version !== 4) {
+      throw new Error(`Replay should still return version 4, got ${patchedReplay.version}`);
+    }
+    if (patchedReplay.name !== "Replay-Test") {
+      throw new Error(`Replay should return name 'Replay-Test', got '${patchedReplay.name}'`);
+    }
+    console.log("[smoke-healthy] Idempotent replay verified (same version, same response).");
+
+    // Concurrency conflict: stale version → 412
+    const conflictRes = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      { name: "Conflict-Should-Fail" },
+      aliceAccessToken,
+      10000,
+      { "If-Match": '"3"', "Idempotency-Key": crypto.randomUUID() },
+    );
+    if (conflictRes.statusCode !== 412) {
+      throw new Error(
+        `Expected 412 for stale version, got ${conflictRes.statusCode}: ${conflictRes.body}`,
+      );
+    }
+    console.log("[smoke-healthy] Concurrency conflict detected (412 on stale version 3→actual 4).");
+
+    // Missing If-Match → 428
+    const missingIfMatchRes = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      { name: "No-If-Match" },
+      aliceAccessToken,
+      10000,
+      { "Idempotency-Key": crypto.randomUUID() },
+    );
+    if (missingIfMatchRes.statusCode !== 428) {
+      throw new Error(
+        `Expected 428 for missing If-Match, got ${missingIfMatchRes.statusCode}: ${missingIfMatchRes.body}`,
+      );
+    }
+    console.log("[smoke-healthy] Missing If-Match rejected with 428.");
+
+    // Non-owner (Bob) update → 403
+    const bobUpdateRes = await patchJsonAuth(
+      patchSupplierUrl(idemSupplierId1),
+      { name: "Bob-Should-Fail" },
+      bobAccessToken,
+      10000,
+      { "If-Match": '"4"', "Idempotency-Key": crypto.randomUUID() },
+    );
+    if (bobUpdateRes.statusCode !== 403) {
+      throw new Error(
+        `Expected 403 for non-owner update, got ${bobUpdateRes.statusCode}: ${bobUpdateRes.body}`,
+      );
+    }
+    console.log("[smoke-healthy] Cross-member update rejected with 403.");
+
+    console.log("[smoke-healthy] Supplier update smoke complete.");
 
     console.log("[smoke-healthy] Testing version-neutral health and unversioned routes...");
     const liveHealthRes = await fetchJson(`http://127.0.0.1:${port}/health/live`, 2000);

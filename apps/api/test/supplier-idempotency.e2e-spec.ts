@@ -32,6 +32,7 @@ interface SupplierResponseBody {
   organizationId: string;
   code: string;
   name: string;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }

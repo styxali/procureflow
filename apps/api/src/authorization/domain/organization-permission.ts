@@ -8,6 +8,7 @@ import { OrganizationRole } from "@procureflow/database";
 export enum OrganizationPermission {
   SupplierRead = "supplier:read",
   SupplierCreate = "supplier:create",
+  SupplierUpdate = "supplier:update",
   MembershipInvite = "membership:invite",
 }
 
@@ -25,6 +26,7 @@ export function roleHasPermission(
     return (
       permission === OrganizationPermission.SupplierRead ||
       permission === OrganizationPermission.SupplierCreate ||
+      permission === OrganizationPermission.SupplierUpdate ||
       permission === OrganizationPermission.MembershipInvite
     );
   }

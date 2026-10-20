@@ -4,11 +4,14 @@ import {
   ForbiddenException,
   HttpStatus,
   NotFoundException,
+  PreconditionFailedException,
+  HttpException,
 } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { SuppliersController } from "./suppliers.controller.js";
 import { CreateSupplierService } from "../application/create-supplier.service.js";
 import { ListSuppliersService } from "../application/list-suppliers.service.js";
+import { UpdateSupplierService } from "../application/update-supplier.service.js";
 import { Supplier } from "../domain/supplier.entity.js";
 import { SupplierCodeConflictError } from "../domain/supplier-code-conflict.error.js";
 import { OrganizationAccessDeniedError } from "../domain/organization-access-denied.error.js";
@@ -17,11 +20,22 @@ import { OrganizationPermission } from "../../authorization/domain/organization-
 import { IdempotencyKeyConflictError } from "../../idempotency/domain/idempotency-key-conflict.error.js";
 import { encodeSupplierCursor } from "../infrastructure/supplier-cursor.codec.js";
 import { AuthenticatedPrincipal } from "../../auth/authenticated-principal.js";
+import { ConcurrencyConflictError } from "../domain/concurrency-conflict.error.js";
+
+interface HeaderWritableResponse {
+  setHeader(name: string, value: string): void;
+}
+
+interface ResponseMock {
+  readonly response: HeaderWritableResponse;
+  readonly setHeader: jest.Mock<void, [string, string]>;
+}
 
 describe("SuppliersController", () => {
   let controller: SuppliersController;
   let mockCreateService: { execute: jest.Mock };
   let mockListService: { execute: jest.Mock };
+  let mockUpdateService: { execute: jest.Mock };
 
   const mockPrincipal = new AuthenticatedPrincipal({
     authIssuer: "https://auth.example.com",
@@ -34,12 +48,14 @@ describe("SuppliersController", () => {
   beforeEach(async () => {
     mockCreateService = { execute: jest.fn() };
     mockListService = { execute: jest.fn() };
+    mockUpdateService = { execute: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SuppliersController],
       providers: [
         { provide: CreateSupplierService, useValue: mockCreateService },
         { provide: ListSuppliersService, useValue: mockListService },
+        { provide: UpdateSupplierService, useValue: mockUpdateService },
       ],
     }).compile();
 
@@ -54,6 +70,7 @@ describe("SuppliersController", () => {
         organizationId: orgId,
         code: "acme-industrial",
         name: "ACME Industrial",
+        version: 1,
         createdAt: now,
         updatedAt: now,
       });
@@ -72,6 +89,7 @@ describe("SuppliersController", () => {
         organizationId: orgId,
         code: "acme-industrial",
         name: "ACME Industrial",
+        version: 1,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       });
@@ -239,6 +257,7 @@ describe("SuppliersController", () => {
         organizationId: orgId,
         code: "acme-industrial",
         name: "ACME Industrial",
+        version: 1,
         createdAt: now,
         updatedAt: now,
       });
@@ -258,6 +277,7 @@ describe("SuppliersController", () => {
             organizationId: orgId,
             code: "acme-industrial",
             name: "ACME Industrial",
+            version: 1,
             createdAt: now.toISOString(),
             updatedAt: now.toISOString(),
           },
@@ -275,6 +295,7 @@ describe("SuppliersController", () => {
         organizationId: orgId,
         code: "acme-industrial",
         name: "ACME Industrial",
+        version: 1,
         createdAt: now,
         updatedAt: now,
       });
@@ -364,6 +385,205 @@ describe("SuppliersController", () => {
       mockListService.execute.mockRejectedValue(error);
 
       await expect(controller.list(orgId, { limit: 20 }, mockPrincipal)).rejects.toThrow(error);
+    });
+  });
+
+  describe("update", () => {
+    const supplierId = "0191eb5a-3c22-7901-8fb5-03716d999999";
+    const makeResponse = (): ResponseMock => {
+      const setHeader = jest.fn<void, [string, string]>();
+      return {
+        response: { setHeader },
+        setHeader,
+      };
+    };
+
+    it("accepts quoted strong If-Match, sets ETag, and forwards expectedVersion", async () => {
+      const now = new Date();
+      const response = makeResponse();
+      const updatedSupplier = new Supplier({
+        id: supplierId,
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Updated",
+        version: 2,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      mockUpdateService.execute.mockResolvedValue({
+        supplier: updatedSupplier,
+        created: false,
+      });
+
+      const result = await controller.update(
+        orgId,
+        supplierId,
+        { name: "ACME Updated" },
+        mockPrincipal,
+        response.response,
+        '"1"',
+        validIdempotencyKey,
+      );
+
+      expect(mockUpdateService.execute).toHaveBeenCalledWith(
+        {
+          organizationId: orgId,
+          supplierId,
+          code: undefined,
+          name: "ACME Updated",
+          expectedVersion: 1,
+          idempotencyKey: validIdempotencyKey,
+        },
+        mockPrincipal,
+      );
+
+      expect(response.setHeader).toHaveBeenCalledWith("ETag", '"2"');
+      expect(result).toEqual({
+        id: supplierId,
+        organizationId: orgId,
+        code: "acme-industrial",
+        name: "ACME Updated",
+        version: 2,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+    });
+
+    it("returns 428 when If-Match is missing", async () => {
+      const response = makeResponse();
+
+      const rejected = await controller
+        .update(
+          orgId,
+          supplierId,
+          { name: "ACME Updated" },
+          mockPrincipal,
+          response.response,
+          undefined,
+          validIdempotencyKey,
+        )
+        .catch((error: unknown) => error);
+
+      if (!(rejected instanceof HttpException)) {
+        throw rejected;
+      }
+
+      expect(rejected.getStatus()).toBe(HttpStatus.PRECONDITION_REQUIRED);
+
+      expect(mockUpdateService.execute).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when Idempotency-Key is missing for PATCH", async () => {
+      const response = makeResponse();
+
+      await expect(
+        controller.update(
+          orgId,
+          supplierId,
+          { name: "ACME Updated" },
+          mockPrincipal,
+          response.response,
+          '"1"',
+          undefined,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockUpdateService.execute).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when Idempotency-Key is invalid for PATCH", async () => {
+      const response = makeResponse();
+
+      await expect(
+        controller.update(
+          orgId,
+          supplierId,
+          { name: "ACME Updated" },
+          mockPrincipal,
+          response.response,
+          '"1"',
+          "not-a-uuid-v4",
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockUpdateService.execute).not.toHaveBeenCalled();
+    });
+
+    it.each(["1", 'W/"1"', "*", '"abc"', '"0"', '"-1"', '"1.5"', '"1","2"', '"9007199254740992"'])(
+      "returns 400 for malformed If-Match: %s",
+      async (ifMatch) => {
+        const response = makeResponse();
+
+        await expect(
+          controller.update(
+            orgId,
+            supplierId,
+            { name: "ACME Updated" },
+            mockPrincipal,
+            response.response,
+            ifMatch,
+            validIdempotencyKey,
+          ),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(mockUpdateService.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it("translates stale precondition to 412 without fabricated actualVersion", async () => {
+      const response = makeResponse();
+      mockUpdateService.execute.mockRejectedValue(new ConcurrencyConflictError(supplierId, 1));
+
+      const rejected = await controller
+        .update(
+          orgId,
+          supplierId,
+          { name: "ACME Updated" },
+          mockPrincipal,
+          response.response,
+          '"1"',
+          validIdempotencyKey,
+        )
+        .catch((error: unknown) => error);
+
+      if (!(rejected instanceof PreconditionFailedException)) {
+        throw rejected;
+      }
+
+      const responseBody = rejected.getResponse();
+      if (typeof responseBody !== "object" || responseBody === null) {
+        throw new Error("Expected object error response body.");
+      }
+      const bodyRecord = responseBody as Record<string, unknown>;
+      const details = bodyRecord["details"];
+      if (typeof details !== "object" || details === null) {
+        throw new Error("Expected details object in precondition failure response.");
+      }
+      const detailsRecord = details as Record<string, unknown>;
+
+      expect(bodyRecord["statusCode"]).toBe(412);
+      expect(detailsRecord["supplierId"]).toBe(supplierId);
+      expect(detailsRecord["expectedVersion"]).toBe(1);
+      expect(detailsRecord["actualVersion"]).toBeUndefined();
+    });
+
+    it("rethrows unexpected update errors", async () => {
+      const response = makeResponse();
+      const unexpected = new Error("unexpected update failure");
+      mockUpdateService.execute.mockRejectedValue(unexpected);
+
+      await expect(
+        controller.update(
+          orgId,
+          supplierId,
+          { name: "ACME Updated" },
+          mockPrincipal,
+          response.response,
+          '"1"',
+          validIdempotencyKey,
+        ),
+      ).rejects.toThrow(unexpected);
     });
   });
 });

@@ -13,6 +13,20 @@ export interface CreateSupplierParams {
   readonly idempotencyKey: string;
 }
 
+export interface UpdateSupplierParams {
+  readonly supplierId: string;
+  readonly organizationId: string;
+  readonly code?: string;
+  readonly name?: string;
+  readonly expectedVersion: number;
+  readonly idempotencyKey: string;
+}
+
+export interface UpdateSupplierResult {
+  readonly supplier: Supplier;
+  readonly created: boolean;
+}
+
 export interface ListSuppliersOptions {
   readonly organizationId: string;
   readonly limit: number;
@@ -29,6 +43,11 @@ export interface ListSuppliersResult {
 
 export interface SupplierRepository {
   create(params: CreateSupplierParams, principal: AuthenticatedPrincipal): Promise<Supplier>;
+
+  update(
+    params: UpdateSupplierParams,
+    principal: AuthenticatedPrincipal,
+  ): Promise<UpdateSupplierResult>;
 
   list(
     options: ListSuppliersOptions,

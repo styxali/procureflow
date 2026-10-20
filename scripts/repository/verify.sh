@@ -1615,13 +1615,17 @@ if os.path.exists(rename_migration_path):
 else:
     errors.append("20260922000000_rename_supplier_unique_index/migration.sql is missing")
 
-# 11. No Supplier update/delete routes
+# 11. Supplier PATCH endpoint required for PF-13
 controller_path = os.path.join(suppliers_dir, "presentation/suppliers.controller.ts")
 if os.path.exists(controller_path):
     with open(controller_path, "r", encoding="utf-8") as f:
         ctrl_content = f.read()
-    if "@Put" in ctrl_content or "@Patch" in ctrl_content or "@Delete" in ctrl_content:
-        errors.append("SuppliersController must NOT define PUT, PATCH, or DELETE routes in PF-10")
+    # Check that PATCH endpoint exists for PF-13
+    if "@Patch" not in ctrl_content:
+        errors.append("SuppliersController must define PATCH endpoint for PF-13 supplier updates")
+    # Check that PUT and DELETE endpoints are NOT defined (PF-13 doesn't require them)
+    if "@Put" in ctrl_content or "@Delete" in ctrl_content:
+        errors.append("SuppliersController must NOT define PUT or DELETE routes in PF-13")
 else:
     errors.append("suppliers.controller.ts is missing")
 
