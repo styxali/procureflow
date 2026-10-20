@@ -2,7 +2,11 @@
 // Request Fingerprint Unit Tests
 // ==============================================================================
 
-import { computeRequestFingerprint, computeKeyHash } from "./request-fingerprint.js";
+import {
+  computeRequestFingerprint,
+  computeUpdateRequestFingerprint,
+  computeKeyHash,
+} from "./request-fingerprint.js";
 
 describe("computeRequestFingerprint", () => {
   it("produces a 64-character hex string (SHA-256)", () => {
@@ -85,5 +89,80 @@ describe("computeKeyHash", () => {
     const b = computeKeyHash("660e8400-e29b-41d4-a716-446655440001");
 
     expect(a).not.toBe(b);
+  });
+});
+
+describe("computeUpdateRequestFingerprint", () => {
+  const base = {
+    operation: "supplier.update.v1",
+    organizationId: "0191eb5a-3c22-7901-8fb5-03716d654321",
+    supplierId: "0191eb5a-3c22-7901-8fb5-03716d654322",
+    expectedVersion: 1,
+    patch: {
+      hasCode: false,
+      hasName: true,
+      name: "ACME Updated",
+    },
+  } as const;
+
+  it("is deterministic for identical inputs", () => {
+    expect(computeUpdateRequestFingerprint(base)).toBe(computeUpdateRequestFingerprint(base));
+  });
+
+  it("changes when expectedVersion changes", () => {
+    const v1 = computeUpdateRequestFingerprint(base);
+    const v2 = computeUpdateRequestFingerprint({
+      ...base,
+      expectedVersion: 2,
+    });
+
+    expect(v1).not.toBe(v2);
+  });
+
+  it("changes when supplierId changes", () => {
+    const a = computeUpdateRequestFingerprint(base);
+    const b = computeUpdateRequestFingerprint({
+      ...base,
+      supplierId: "0191eb5a-3c22-7901-8fb5-03716d654333",
+    });
+
+    expect(a).not.toBe(b);
+  });
+
+  it("changes when patch changes", () => {
+    const a = computeUpdateRequestFingerprint(base);
+    const b = computeUpdateRequestFingerprint({
+      ...base,
+      patch: {
+        hasCode: false,
+        hasName: true,
+        name: "Different Name",
+      },
+    });
+
+    expect(a).not.toBe(b);
+  });
+
+  it("distinguishes omitted field vs explicitly supplied field", () => {
+    const omittedCode = computeUpdateRequestFingerprint({
+      ...base,
+      patch: {
+        hasCode: false,
+        hasName: true,
+        name: "ACME Updated",
+      },
+    });
+
+    const suppliedCode = computeUpdateRequestFingerprint({
+      ...base,
+      patch: {
+        hasCode: true,
+        code: "acme-updated",
+        hasName: true,
+        name: "ACME Updated",
+      },
+    });
+
+    expect(omittedCode).not.toBe(suppliedCode);
   });
 });

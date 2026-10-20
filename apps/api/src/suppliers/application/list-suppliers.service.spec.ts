@@ -14,6 +14,7 @@ describe("ListSuppliersService", () => {
 
   let mockCreate: jest.Mock;
   let mockList: jest.Mock;
+  let mockUpdate: jest.Mock;
 
   const mockPrincipal = new AuthenticatedPrincipal({
     authIssuer: "https://auth.example.com",
@@ -23,8 +24,10 @@ describe("ListSuppliersService", () => {
   beforeEach(async () => {
     mockCreate = jest.fn();
     mockList = jest.fn();
+    mockUpdate = jest.fn();
     mockRepository = {
       create: mockCreate,
+      update: mockUpdate,
       list: mockList,
     };
 
@@ -49,6 +52,7 @@ describe("ListSuppliersService", () => {
           organizationId: "0191eb5a-3c22-7901-8fb5-03716d654321",
           code: "acme-industrial",
           name: "ACME Industrial",
+          version: 1,
           createdAt: new Date(),
           updatedAt: new Date(),
         }),

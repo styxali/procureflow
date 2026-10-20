@@ -11,6 +11,7 @@ export interface SupplierResponse {
   readonly organizationId: string;
   readonly code: string;
   readonly name: string;
+  readonly version: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -33,6 +34,7 @@ export function toSupplierResponse(supplier: Supplier): SupplierResponse {
     organizationId: supplier.organizationId,
     code: supplier.code,
     name: supplier.name,
+    version: supplier.version,
     createdAt: supplier.createdAt.toISOString(),
     updatedAt: supplier.updatedAt.toISOString(),
   };

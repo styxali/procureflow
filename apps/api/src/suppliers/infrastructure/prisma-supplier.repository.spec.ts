@@ -439,4 +439,238 @@ describe("PrismaSupplierRepository", () => {
       ).rejects.toThrow(unexpectedError);
     });
   });
+
+  describe("update", () => {
+    const updateParams = {
+      organizationId: orgId,
+      supplierId: "0191eb5a-3c22-7901-8fb5-03716d111111",
+      expectedVersion: 1,
+      idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
+      name: "Updated Name",
+    };
+
+    it("translates update P2002 when target is string 'code'", async () => {
+      const p2002Error = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "7.10.0",
+        meta: {
+          target: "code",
+        },
+      });
+
+      const mockTx = {
+        supplier: {
+          update: jest.fn().mockRejectedValue(p2002Error),
+          findUnique: jest.fn(),
+        },
+      };
+
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown; user: { id: string } }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx, user: { id: userId } }),
+      );
+
+      mockIdempotencyService.execute.mockImplementation(
+        async (_tx: unknown, _params: unknown, action: (id: string) => Promise<unknown>) => {
+          const result = (await action("idem-record-1")) as {
+            statusCode: number;
+            body: Record<string, unknown>;
+          };
+          return {
+            replay: false,
+            statusCode: result.statusCode,
+            body: result.body,
+            idempotencyRecordId: "idem-record-1",
+          };
+        },
+      );
+
+      await expect(repository.update(updateParams, mockPrincipal)).rejects.toThrow(
+        SupplierCodeConflictError,
+      );
+    });
+
+    it("translates update P2002 from driverAdapterError constraint index", async () => {
+      const p2002Error = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "7.10.0",
+        meta: {
+          driverAdapterError: {
+            cause: {
+              constraint: {
+                index: "suppliers_organization_id_code_key",
+              },
+            },
+          },
+        },
+      });
+
+      const mockTx = {
+        supplier: {
+          update: jest.fn().mockRejectedValue(p2002Error),
+          findUnique: jest.fn(),
+        },
+      };
+
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown; user: { id: string } }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx, user: { id: userId } }),
+      );
+
+      mockIdempotencyService.execute.mockImplementation(
+        async (_tx: unknown, _params: unknown, action: (id: string) => Promise<unknown>) => {
+          const result = (await action("idem-record-1")) as {
+            statusCode: number;
+            body: Record<string, unknown>;
+          };
+          return {
+            replay: false,
+            statusCode: result.statusCode,
+            body: result.body,
+            idempotencyRecordId: "idem-record-1",
+          };
+        },
+      );
+
+      await expect(repository.update(updateParams, mockPrincipal)).rejects.toThrow(
+        SupplierCodeConflictError,
+      );
+    });
+
+    it("translates update P2002 when target is [organizationId, code]", async () => {
+      const p2002Error = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "7.10.0",
+        meta: {
+          target: ["organizationId", "code"],
+        },
+      });
+
+      const mockTx = {
+        supplier: {
+          update: jest.fn().mockRejectedValue(p2002Error),
+          findUnique: jest.fn(),
+        },
+      };
+
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown; user: { id: string } }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx, user: { id: userId } }),
+      );
+
+      mockIdempotencyService.execute.mockImplementation(
+        async (_tx: unknown, _params: unknown, action: (id: string) => Promise<unknown>) => {
+          const result = (await action("idem-record-1")) as {
+            statusCode: number;
+            body: Record<string, unknown>;
+          };
+          return {
+            replay: false,
+            statusCode: result.statusCode,
+            body: result.body,
+            idempotencyRecordId: "idem-record-1",
+          };
+        },
+      );
+
+      await expect(repository.update(updateParams, mockPrincipal)).rejects.toThrow(
+        SupplierCodeConflictError,
+      );
+    });
+
+    it("rethrows unrelated update P2002 when target array does not include code", async () => {
+      const unrelatedP2002 = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "7.10.0",
+        meta: {
+          target: ["unrelated_column"],
+        },
+      });
+
+      const mockTx = {
+        supplier: {
+          update: jest.fn().mockRejectedValue(unrelatedP2002),
+          findUnique: jest.fn(),
+        },
+      };
+
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown; user: { id: string } }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx, user: { id: userId } }),
+      );
+
+      mockIdempotencyService.execute.mockImplementation(
+        async (_tx: unknown, _params: unknown, action: (id: string) => Promise<unknown>) => {
+          const result = (await action("idem-record-1")) as {
+            statusCode: number;
+            body: Record<string, unknown>;
+          };
+          return {
+            replay: false,
+            statusCode: result.statusCode,
+            body: result.body,
+            idempotencyRecordId: "idem-record-1",
+          };
+        },
+      );
+
+      await expect(repository.update(updateParams, mockPrincipal)).rejects.toThrow(unrelatedP2002);
+    });
+
+    it("rethrows unrelated update P2002 when meta is missing", async () => {
+      const unrelatedP2002 = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "7.10.0",
+      });
+
+      const mockTx = {
+        supplier: {
+          update: jest.fn().mockRejectedValue(unrelatedP2002),
+          findUnique: jest.fn(),
+        },
+      };
+
+      mockAuthorizationService.run.mockImplementation(
+        (
+          _principal: unknown,
+          _orgId: unknown,
+          _perm: unknown,
+          operation: (ctx: { transaction: unknown; user: { id: string } }) => Promise<unknown>,
+        ) => operation({ transaction: mockTx, user: { id: userId } }),
+      );
+
+      mockIdempotencyService.execute.mockImplementation(
+        async (_tx: unknown, _params: unknown, action: (id: string) => Promise<unknown>) => {
+          const result = (await action("idem-record-1")) as {
+            statusCode: number;
+            body: Record<string, unknown>;
+          };
+          return {
+            replay: false,
+            statusCode: result.statusCode,
+            body: result.body,
+            idempotencyRecordId: "idem-record-1",
+          };
+        },
+      );
+
+      await expect(repository.update(updateParams, mockPrincipal)).rejects.toThrow(unrelatedP2002);
+    });
+  });
 });

@@ -13,6 +13,7 @@ import { TenancyModule } from "../tenancy/tenancy.module.js";
 import { IdempotencyModule } from "../idempotency/idempotency.module.js";
 import { AuditModule } from "../audit/audit.module.js";
 import { CreateSupplierService } from "./application/create-supplier.service.js";
+import { UpdateSupplierService } from "./application/update-supplier.service.js";
 import { ListSuppliersService } from "./application/list-suppliers.service.js";
 import { SUPPLIER_REPOSITORY } from "./application/supplier.repository.js";
 import { PrismaSupplierRepository } from "./infrastructure/prisma-supplier.repository.js";
@@ -23,6 +24,7 @@ import { SuppliersController } from "./presentation/suppliers.controller.js";
   controllers: [SuppliersController],
   providers: [
     CreateSupplierService,
+    UpdateSupplierService,
     ListSuppliersService,
     PrismaSupplierRepository,
     {
@@ -30,6 +32,11 @@ import { SuppliersController } from "./presentation/suppliers.controller.js";
       useClass: PrismaSupplierRepository,
     },
   ],
-  exports: [CreateSupplierService, ListSuppliersService, SUPPLIER_REPOSITORY],
+  exports: [
+    CreateSupplierService,
+    UpdateSupplierService,
+    ListSuppliersService,
+    SUPPLIER_REPOSITORY,
+  ],
 })
 export class SuppliersModule {}
